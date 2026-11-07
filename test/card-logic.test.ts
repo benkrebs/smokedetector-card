@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { buildAutomation, normalizeTargets } from "../src/automation";
+import { resolveDetectors } from "../src/discovery";
+import { buildView, muteCall, sortViews } from "../src/state";
+import { resolveColor } from "../src/theme";
+import type { CardConfig } from "../src/types";
+import { xsenseHass } from "./fixtures";
+
+const base: CardConfig = { type: "custom:smokedetector-card" };
+
+/** Walk into a nested JSON-like structure; undefined when any step is missing. */
+function dig(value: unknown, ...path: (string | number)[]): unknown {
+  let current = value;
+  for (const step of path) {
+    if (current === null || typeof current !== "object") return undefined;
+    current = Reflect.get(current, step);
+  }
+  return current;
+}
+
+describe("discovery", () => {
+  it("auto-discovers X-Sense detectors and skips the base station", () => {
+    const detectors = resolveDetectors(xsenseHass(), base);
+    expect(detectors.map((d) => d.name)).toEqual(["Flur", "Küche", "Rauchmelder Wohnzimmer"]);
+    const hall = detectors.find((d) => d.key === "dev_hall")!;
+    expect(hall).toMatchObject({
+      alarmEntity: "binary_sensor.flur_alarm_status",
+      muteEntity: "button.flur_mute",
+      muteStateEntity: "binary_sensor.flur_device_silenced",
+      batteryEntity: "sensor.flur_battery",
+      statusEntity: "sensor.flur_device_status",
+      coEntity: "sensor.flur_co",
+      lifeEndEntity: "binary_sensor.flur_end_of_life",
+      deviceName: "Flurmelder",
+    });
+  });
+
+  it("respects explicit devices, order and YAML overrides", () => {
+    const detectors = resolveDetectors(xsenseHass(), {
+      ...base,
+      devices: ["dev_living", "dev_kitchen"],
+      detectors: [{ device_id: "dev_kitchen", name: "Küche oben", mute_entity: "script.mute_kitchen" }],
+    });
+    expect(detectors.map((d) => d.name)).toEqual(["Rauchmelder Wohnzimmer", "Küche oben"]);
+    expect(detectors[1].muteEntity).toBe("script.mute_kitchen");
+    expect(muteCall(detectors[1])).toEqual({ action: "script.turn_on", target: { entity_id: "script.mute_kitchen" } });
+  });
+
+  it("accepts plain entity ids as detectors", () => {
+    const detectors = resolveDetectors(xsenseHass(), { ...base, detectors: ["binary_sensor.kuche_alarm_status"] });
+    expect(detectors).toHaveLength(1);
+    expect(detectors[0].muteEntity).toBe("button.kuche_mute");
+  });
+});
+
+describe("state", () => {
+  const view = (overrides: Record<string, string>, key = "dev_kitchen", config: CardConfig = base) => {
+    const hass = xsenseHass(overrides);
+    const d = resolveDetectors(hass, config).find((x) => x.key === key)!;
+    return buildView(hass, d, config);
+  };
+
+  it("maps X-Sense states", () => {
+    expect(view({}).state).toBe("ok");
+    expect(view({ "binary_sensor.kuche_alarm_status": "on" }).state).toBe("alarm");
+    expect(view({ "binary_sensor.kuche_alarm_status": "on", "binary_sensor.kuche_device_silenced": "on" }).state).toBe("muted");
+    expect(view({ "binary_sensor.kuche_alarm_status": "unavailable" }).state).toBe("offline");
+    expect(view({ "sensor.kuche_device_status": "malfunction" }).state).toBe("fault");
+    expect(view({ "binary_sensor.kuche_end_of_life": "on" }).state).toBe("fault");
+  });
+
+  it("detects CO alarms on combo detectors", () => {
+    expect(view({ "binary_sensor.flur_alarm_status": "on" }, "dev_hall").state).toBe("alarm");
+    expect(view({ "binary_sensor.flur_alarm_status": "on", "sensor.flur_co": "120" }, "dev_hall").state).toBe("co_alarm");
+    expect(view({ "sensor.flur_co": "3" }, "dev_hall").coPpm).toBe(3);
+  });
+
+  it("maps battery levels", () => {
+    expect(view({}).battery).toBe("high");
+    expect(view({ "sensor.kuche_battery": "67" }).battery).toBe("high");
+    expect(view({ "sensor.kuche_battery": "50" }).battery).toBe("medium");
+    expect(view({ "sensor.kuche_battery": "33" }).battery).toBe("low");
+    expect(view({ "sensor.kuche_battery": "0" }).battery).toBe("critical");
+    expect(view({ "sensor.kuche_battery": "unavailable" }).battery).toBe("unknown");
+    expect(view({ "sensor.kuche_device_status": "low_battery" }).battery).toBe("low");
+  });
+
+  it("pulls alarms to the top but keeps the order otherwise", () => {
+    const hass = xsenseHass({ "binary_sensor.wohnzimmer_alarm_status": "on" });
+    const views = resolveDetectors(hass, base).map((d) => buildView(hass, d, base));
+    expect(sortViews(views, base).map((v) => v.detector.name)).toEqual(["Rauchmelder Wohnzimmer", "Flur", "Küche"]);
+    expect(sortViews(views, { ...base, sort: "config" }).map((v) => v.detector.name)).toEqual([
+      "Flur",
+      "Küche",
+      "Rauchmelder Wohnzimmer",
+    ]);
+  });
+});
+
+describe("colors", () => {
+  it("maps theme color names and passes CSS through", () => {
+    expect(resolveColor("red", "x")).toBe("var(--red-color)");
+    expect(resolveColor("#123456", "x")).toBe("#123456");
+    expect(resolveColor(undefined, "x")).toBe("x");
+  });
+});
+
+describe("automation", () => {
+  const hass = xsenseHass();
+  const config: CardConfig = {
+    ...base,
+    notifications: { targets: ["mobile_app_iphone", "notify.telegram"], notify_clear: true },
+  };
+  const detectors = resolveDetectors(hass, config);
+
+  it("normalizes notify targets", () => {
+    expect(normalizeTargets([" mobile_app_a ", "notify.b", "", "notify.b"])).toEqual(["notify.mobile_app_a", "notify.b"]);
+  });
+
+  it("returns nothing without targets", () => {
+    expect(buildAutomation(detectors, base, "de")).toBeUndefined();
+  });
+
+  it("builds a critical alarm automation with mute action", () => {
+    const generated = buildAutomation(detectors, config, "de")!;
+    expect(generated.id).toBe("smokedetector_card");
+    const c = generated.config;
+    const alarm = ["actions", 0, "choose", 0, "sequence"];
+    const mobile = [...alarm, 1, "parallel", 0];
+    const telegram = [...alarm, 1, "parallel", 1];
+    expect(dig(c, "description")).toContain(`[sdc:${generated.hash}]`);
+    expect(dig(c, "triggers", 0)).toMatchObject({ trigger: "state", to: "on", id: "alarm" });
+    expect(dig(c, "triggers", 0, "entity_id")).toHaveLength(3);
+    expect(dig(c, "variables", "names", "binary_sensor.flur_alarm_status")).toBe("Flur");
+    expect(dig(c, "variables", "co_sensors")).toEqual({ "binary_sensor.flur_alarm_status": "sensor.flur_co" });
+    expect(dig(c, ...mobile, "action")).toBe("notify.mobile_app_iphone");
+    expect(dig(c, ...mobile, "data", "data", "push", "sound", "critical")).toBe(1);
+    expect(dig(c, ...mobile, "data", "data", "channel")).toBe("alarm_stream");
+    expect(dig(c, ...mobile, "data", "data", "ttl")).toBe(0);
+    expect(dig(c, ...mobile, "data", "data", "actions", 0, "action")).toBe("SDC_MUTE_ALL_SMOKEDETECTOR_CARD");
+    expect(dig(c, ...telegram, "data", "data")).toBeUndefined();
+    expect(dig(c, ...alarm, 2, "wait_for_trigger", 0, "event_data", "action")).toBe("SDC_MUTE_ALL_SMOKEDETECTOR_CARD");
+    expect([0, 1, 2].map((i) => dig(c, ...alarm, 3, "parallel", i, "target", "entity_id"))).toEqual([
+      "button.flur_mute",
+      "button.kuche_mute",
+      "button.wohnzimmer_mute",
+    ]);
+    expect(dig(c, "actions", 0, "choose", 1, "sequence", 0, "parallel", 0, "data", "data", "push")).toBeUndefined();
+  });
+
+  it("changes the hash when the configuration changes", () => {
+    const a = buildAutomation(detectors, config, "de")!;
+    const b = buildAutomation(detectors, { ...config, notifications: { ...config.notifications, critical: false } }, "de")!;
+    expect(a.hash).not.toBe(b.hash);
+    expect(dig(b.config, "actions", 0, "choose", 0, "sequence", 1, "parallel", 0, "data", "data", "push")).toBeUndefined();
+  });
+});
