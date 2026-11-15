@@ -1,6 +1,6 @@
 {
   "name": "smokedetector-card",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Home Assistant dashboard card for many smoke / CO detectors (X-Sense auto-discovery) with mute buttons and critical phone notifications.",
   "private": true,
   "type": "module",
