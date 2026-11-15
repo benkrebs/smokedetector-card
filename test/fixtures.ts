@@ -30,6 +30,8 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
     { id: `sensor.${slug}_device_status`, state: "normal", tk: "device_status", dc: "enum" },
     { id: `button.${slug}_mute`, state: "unknown", tk: "mute" },
     { id: `button.${slug}_device_test`, state: "unknown", tk: "test" },
+    { id: `sensor.${slug}_rf_level`, state: "good", tk: "rf_level", dc: "enum" },
+    { id: `switch.${slug}_led_light`, state: "on", tk: "led_light" },
   ];
 
   add("dev_kitchen", smoke("kuche"));

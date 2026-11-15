@@ -1,4 +1,12 @@
-import type { BatteryLevel, CardConfig, DetectorState, DetectorView, HomeAssistant, ResolvedDetector } from "./types";
+import type {
+  BatteryLevel,
+  CardConfig,
+  DetectorState,
+  DetectorView,
+  HomeAssistant,
+  ResolvedDetector,
+  SignalBars,
+} from "./types";
 
 export const DEFAULT_CO_THRESHOLD = 50;
 export const DEFAULT_BATTERY_LOW = 35;
@@ -57,6 +65,31 @@ export function batteryInfo(
   return { level, percent };
 }
 
+const RF_LEVEL_BARS: Record<string, SignalBars> = { good: 4, moderate: 3, weak: 2, no_signal: 1 };
+
+/** Signal quality as 1–4 bars (0 = unknown). Understands X-Sense `rf_level`, dBm, `%` and 0–3 levels. */
+export function signalBars(hass: HomeAssistant, entityId?: string): SignalBars | undefined {
+  if (!entityId) return undefined;
+  const entity = hass.states[entityId];
+  if (!entity) return 0;
+  const enumBars = RF_LEVEL_BARS[entity.state];
+  if (enumBars) return enumBars;
+  const value = numericState(hass, entityId);
+  if (value === undefined) return 0;
+  const unit = entity.attributes.unit_of_measurement;
+  const bars = (thresholds: [number, number, number]): SignalBars =>
+    value >= thresholds[0] ? 4 : value >= thresholds[1] ? 3 : value >= thresholds[2] ? 2 : 1;
+  if (unit === "dBm" || unit === "dB" || value < 0) return bars([-55, -67, -80]);
+  if (unit === "%") return bars([75, 50, 25]);
+  return bars([3, 2, 1]);
+}
+
+export function ledState(hass: HomeAssistant, d: ResolvedDetector): DetectorView["led"] {
+  if (!d.ledEntity) return undefined;
+  const state = hass.states[d.ledEntity]?.state;
+  return state === "on" || state === "off" ? state : "unavailable";
+}
+
 export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
   if (d.muteAction?.action) return true;
   if (!d.muteEntity) return false;
@@ -66,12 +99,16 @@ export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
 
 export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): DetectorView {
   const battery = batteryInfo(hass, d, config);
+  const state = detectorState(hass, d, config);
+  const bars = signalBars(hass, d.signalEntity);
   return {
     detector: d,
-    state: detectorState(hass, d, config),
+    state,
     battery: battery.level,
     batteryPercent: battery.percent,
     coPpm: numericState(hass, d.coEntity),
+    signalBars: state === "offline" && bars !== undefined ? 0 : bars,
+    led: ledState(hass, d),
     canMute: canMute(hass, d),
   };
 }

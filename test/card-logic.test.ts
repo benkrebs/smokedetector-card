@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAutomation, normalizeTargets } from "../src/automation";
 import { resolveDetectors } from "../src/discovery";
-import { buildView, muteCall, sortViews } from "../src/state";
+import { buildView, muteCall, signalBars, sortViews } from "../src/state";
 import { resolveColor } from "../src/theme";
 import type { CardConfig } from "../src/types";
 import { xsenseHass } from "./fixtures";
@@ -31,6 +31,8 @@ describe("discovery", () => {
       statusEntity: "sensor.flur_device_status",
       coEntity: "sensor.flur_co",
       lifeEndEntity: "binary_sensor.flur_end_of_life",
+      signalEntity: "sensor.flur_rf_level",
+      ledEntity: "switch.flur_led_light",
       deviceName: "Flurmelder",
     });
   });
@@ -83,6 +85,28 @@ describe("state", () => {
     expect(view({ "sensor.kuche_battery": "0" }).battery).toBe("critical");
     expect(view({ "sensor.kuche_battery": "unavailable" }).battery).toBe("unknown");
     expect(view({ "sensor.kuche_device_status": "low_battery" }).battery).toBe("low");
+  });
+
+  it("maps signal strength to 1–4 bars", () => {
+    expect(view({}).signalBars).toBe(4);
+    expect(view({ "sensor.kuche_rf_level": "moderate" }).signalBars).toBe(3);
+    expect(view({ "sensor.kuche_rf_level": "weak" }).signalBars).toBe(2);
+    expect(view({ "sensor.kuche_rf_level": "no_signal" }).signalBars).toBe(1);
+    expect(view({ "sensor.kuche_rf_level": "unavailable" }).signalBars).toBe(0);
+    expect(view({ "binary_sensor.kuche_alarm_status": "unavailable" }).signalBars).toBe(0);
+    const hass = xsenseHass();
+    expect(signalBars(hass, "sensor.basis_wifi_rssi")).toBe(4);
+    hass.states["sensor.basis_wifi_rssi"].state = "-72";
+    expect(signalBars(hass, "sensor.basis_wifi_rssi")).toBe(2);
+    hass.states["sensor.basis_wifi_rssi"].state = "-90";
+    expect(signalBars(hass, "sensor.basis_wifi_rssi")).toBe(1);
+    expect(signalBars(hass, undefined)).toBeUndefined();
+  });
+
+  it("reads the LED switch state", () => {
+    expect(view({}).led).toBe("on");
+    expect(view({ "switch.kuche_led_light": "off" }).led).toBe("off");
+    expect(view({ "switch.kuche_led_light": "unavailable" }).led).toBe("unavailable");
   });
 
   it("pulls alarms to the top but keeps the order otherwise", () => {

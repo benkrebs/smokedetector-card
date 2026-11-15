@@ -42,6 +42,20 @@ export const DEFAULT_STATE_COLORS: Record<DetectorState, string> = {
   unknown: "var(--disabled-color, #9e9e9e)",
 };
 
+/** Color of the signal bars by bar count (index 0 = unknown). */
+export const SIGNAL_COLORS: readonly string[] = [
+  "var(--disabled-color, #9e9e9e)",
+  "var(--error-color, #db4437)",
+  "var(--warning-color, #ffa600)",
+  "var(--success-color, #43a047)",
+  "var(--success-color, #43a047)",
+];
+
+export const LED_COLORS = {
+  on: "var(--amber-color, #ffc107)",
+  off: "var(--disabled-color, #9e9e9e)",
+} as const;
+
 export const DEFAULT_BATTERY_COLORS: Record<BatteryLevel, string> = {
   high: "var(--success-color, #43a047)",
   medium: "var(--success-color, #43a047)",

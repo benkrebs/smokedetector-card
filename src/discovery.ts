@@ -58,6 +58,14 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
     ),
     connectivityEntity: pick(entries, tk("binary_sensor", "connected"), dc("binary_sensor", "connectivity")),
     lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end")),
+    signalEntity: pick(
+      entries,
+      tk("sensor", "rf_level"),
+      tk("sensor", "wifi_rssi_level"),
+      tk("sensor", "wifi_rssi"),
+      dc("sensor", "signal_strength"),
+    ),
+    ledEntity: pick(entries, tk("switch", "led_light"), id("switch", /_led(_light)?$/)),
   };
 }
 
@@ -155,6 +163,8 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
       coEntity: entry.co_entity ?? found.coEntity,
       connectivityEntity: entry.connectivity_entity ?? found.connectivityEntity,
       lifeEndEntity: entry.life_end_entity ?? found.lifeEndEntity,
+      signalEntity: entry.signal_entity ?? found.signalEntity,
+      ledEntity: entry.led_entity ?? found.ledEntity,
       muteAction: entry.mute_action,
     });
   }

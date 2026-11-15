@@ -30,7 +30,13 @@ function mount(container: string, overrides: Record<string, string>, config: Par
   document.querySelector(container)!.append(card);
 }
 
-mount("#ok", { "sensor.flur_co": "0", "sensor.wohnzimmer_battery": "67" });
+mount("#ok", {
+  "sensor.flur_co": "0",
+  "sensor.wohnzimmer_battery": "67",
+  "sensor.flur_rf_level": "moderate",
+  "sensor.wohnzimmer_rf_level": "weak",
+  "switch.wohnzimmer_led_light": "off",
+});
 mount("#alarm", {
   "binary_sensor.kuche_alarm_status": "on",
   "sensor.wohnzimmer_battery": "33",

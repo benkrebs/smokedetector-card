@@ -12,7 +12,7 @@ smoke, CO and combo alarms), but works with any smoke / CO `binary_sensor`.
 
 ## Features
 
-- One row per detector: **location** (area, device name or your own), **state icon**, **battery icon** (+ %), **mute button**.
+- One row per detector: **location** (area, device name or your own), **state icon**, **signal bars** (1–4), **battery icon** (+ %), **LED switch** (icon color = LED on / off), **mute button**.
 - States: ready, smoke alarm, CO alarm, alarm silenced, fault (malfunction / end of life), unreachable, unknown.
 - **Configurable color per state** and per battery level (theme color names or any CSS color), optional custom icons.
 - **Mute all** button in the header – pulses red while an alarm is active.
@@ -84,6 +84,8 @@ notifications:
 | `mute_all_mode`      | `all`          | `all`: press mute on every detector. `alarming`: only detectors that alarm (falls back to all when none does). |
 | `show_battery`       | `true`         | Show the battery icon.                                                              |
 | `show_battery_level` | `true`         | Show the battery percentage.                                                        |
+| `show_signal`        | `true`         | Show the signal strength (4 bars = very good, 1 bar = very weak).                   |
+| `show_led`           | `true`         | Show the LED on / off switch (amber icon = on, grey = off).                         |
 | `sort`               | `alarm_first`  | `alarm_first`, `config` or `name`.                                                  |
 | `co_threshold`       | `50`           | CO ppm from which an alarm of a combo detector is shown as CO alarm.                |
 | `battery_low`        | `35`           | Battery % below which the battery counts as low (X-Sense reports 0 / 33 / 67 / 100). |
@@ -112,6 +114,8 @@ Colors accept Home Assistant theme color names (`red`, `deep-orange`, `amber`, `
 | `co_entity`           | CO `sensor` in ppm (combo detectors).                                                           |
 | `connectivity_entity` | `binary_sensor` that is `off` when the detector is offline.                                     |
 | `life_end_entity`     | `binary_sensor` that is `on` at end of life.                                                    |
+| `signal_entity`       | Signal `sensor`: X-Sense `rf_level` (`good` / `moderate` / `weak` / `no_signal`), dBm, `%` or a 0–3 level. |
+| `led_entity`          | `switch` (or `light` / `input_boolean`) that turns the detector LED on / off.                   |
 
 Every entity you leave out is discovered from `device_id` (or from the device of `alarm_entity`).
 

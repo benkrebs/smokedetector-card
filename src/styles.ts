@@ -190,6 +190,40 @@ export const cardStyles = css`
     width: 20px;
     height: 20px;
   }
+  .signal {
+    flex: none;
+    display: flex;
+    align-items: center;
+    color: var(--signal-color);
+  }
+  .signal svg {
+    width: 20px;
+    height: 20px;
+  }
+  .signal rect.off {
+    opacity: 0.25;
+  }
+  .led {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--led-color);
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .led svg {
+    width: 22px;
+    height: 22px;
+  }
+  .led.on svg {
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--led-color) 70%, transparent));
+  }
+  .led:hover:not(:disabled) {
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.15));
+  }
   .mute {
     flex: none;
     display: flex;

@@ -57,6 +57,8 @@ export interface HomeAssistant {
 /** Visual state of a single detector. */
 export type DetectorState = "ok" | "alarm" | "co_alarm" | "muted" | "fault" | "offline" | "unknown";
 
+export type SignalBars = 0 | 1 | 2 | 3 | 4;
+
 export type BatteryLevel = "high" | "medium" | "low" | "critical" | "unknown";
 
 export interface MuteActionConfig {
@@ -78,6 +80,10 @@ export interface DetectorConfig {
   co_entity?: string;
   connectivity_entity?: string;
   life_end_entity?: string;
+  /** Signal sensor: X-Sense `rf_level` enum, dBm, `%` or a 0–3 level. */
+  signal_entity?: string;
+  /** Switch that turns the detector LED on / off. */
+  led_entity?: string;
   mute_action?: MuteActionConfig;
 }
 
@@ -114,6 +120,8 @@ export interface CardConfig {
   mute_all_mode?: MuteAllMode;
   show_battery?: boolean;
   show_battery_level?: boolean;
+  show_signal?: boolean;
+  show_led?: boolean;
   show_header?: boolean;
   sort?: SortMode;
   co_threshold?: number;
@@ -138,6 +146,8 @@ export interface ResolvedDetector {
   coEntity?: string;
   connectivityEntity?: string;
   lifeEndEntity?: string;
+  signalEntity?: string;
+  ledEntity?: string;
   muteAction?: MuteActionConfig;
 }
 
@@ -147,5 +157,9 @@ export interface DetectorView {
   battery: BatteryLevel;
   batteryPercent?: number;
   coPpm?: number;
+  /** 1 (very weak) … 4 (very good) signal bars, 0 = unknown, undefined = no signal entity. */
+  signalBars?: SignalBars;
+  /** LED switch state, undefined = no LED entity. */
+  led?: "on" | "off" | "unavailable";
   canMute: boolean;
 }

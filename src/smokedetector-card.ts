@@ -1,5 +1,5 @@
-import { mdiCheck, mdiSync, mdiVolumeOff } from "@mdi/js";
-import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { mdiCheck, mdiLedOn, mdiSync, mdiVolumeOff } from "@mdi/js";
+import { html, LitElement, nothing, type PropertyValues, svg, type TemplateResult } from "lit";
 import {
   type AutomationStatus,
   buildAutomation,
@@ -17,7 +17,9 @@ import {
   DEFAULT_BATTERY_COLORS,
   DEFAULT_STATE_COLORS,
   DEFAULT_STATE_ICONS,
+  LED_COLORS,
   resolveColor,
+  SIGNAL_COLORS,
 } from "./theme";
 import type { CardConfig, DetectorView, HomeAssistant, ResolvedDetector } from "./types";
 
@@ -107,6 +109,8 @@ export class SmokedetectorCard extends LitElement {
         d.coEntity,
         d.connectivityEntity,
         d.lifeEndEntity,
+        d.signalEntity,
+        d.ledEntity,
       ].filter((e): e is string => !!e),
     );
     this._automation = buildAutomation(this._detectors, config, hass.language);
@@ -212,6 +216,19 @@ export class SmokedetectorCard extends LitElement {
     }
   }
 
+  private async _toggleLed(d: ResolvedDetector, current: "on" | "off"): Promise<void> {
+    if (!this.hass || !d.ledEntity) return;
+    const domain = d.ledEntity.split(".", 1)[0];
+    const service = current === "on" ? "turn_off" : "turn_on";
+    const key = `led:${d.key}`;
+    this._setFeedback(key, "busy");
+    try {
+      await this.hass.callService(domain, service, {}, { entity_id: d.ledEntity }, true);
+    } finally {
+      this._setFeedback(key);
+    }
+  }
+
   private async _syncAutomation(): Promise<void> {
     if (!this.hass || !this._automation) return;
     this._automationBusy = true;
@@ -235,6 +252,15 @@ export class SmokedetectorCard extends LitElement {
   private _feedbackIcon(key: string, path: string): TemplateResult {
     const fb = this._feedback[key];
     return this._icon(undefined, fb === "busy" ? mdiSync : fb === "done" ? mdiCheck : path);
+  }
+
+  private _signalIcon(bars: number): TemplateResult {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true">
+      ${[0, 1, 2, 3].map((i) => {
+        const height = 5 + i * 4.5;
+        return svg`<rect class=${i < bars ? "on" : "off"} x=${2.5 + i * 5} y=${21 - height} width="4" height=${height} rx="1"></rect>`;
+      })}
+    </svg>`;
   }
 
   private _secondary(v: DetectorView): string {
@@ -263,6 +289,16 @@ export class SmokedetectorCard extends LitElement {
           <div class="name">${d.name}</div>
           <div class="secondary">${this._secondary(v)}</div>
         </button>
+        ${v.signalBars !== undefined && config.show_signal !== false
+          ? html`<button
+              class="signal"
+              style="--signal-color: ${SIGNAL_COLORS[v.signalBars]}"
+              aria-label="${v.signalBars}/4"
+              @click=${() => this._moreInfo(d.signalEntity)}
+            >
+              ${this._signalIcon(v.signalBars)}
+            </button>`
+          : nothing}
         ${showBattery
           ? html`<button
               class="battery"
@@ -274,6 +310,18 @@ export class SmokedetectorCard extends LitElement {
               ${config.show_battery_level !== false && v.batteryPercent !== undefined
                 ? html`<span>${Math.round(v.batteryPercent)}%</span>`
                 : nothing}
+            </button>`
+          : nothing}
+        ${v.led !== undefined && config.show_led !== false
+          ? html`<button
+              class="led ${v.led}"
+              style="--led-color: ${v.led === "on" ? LED_COLORS.on : LED_COLORS.off}"
+              aria-label="LED"
+              aria-pressed=${v.led === "on" ? "true" : "false"}
+              ?disabled=${v.led === "unavailable" || this._feedback[`led:${d.key}`] === "busy"}
+              @click=${() => v.led !== "unavailable" && this._toggleLed(d, v.led as "on" | "off")}
+            >
+              ${this._icon(undefined, mdiLedOn)}
             </button>`
           : nothing}
         <button
