@@ -9,10 +9,15 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     display: "Darstellung",
     show_header: "Kopfzeile anzeigen",
     show_mute_all: "Taste „Alle stummschalten“",
-    show_battery: "Batterie-Icon anzeigen",
-    show_battery_level: "Batterie in % anzeigen",
-    show_signal: "Signalstärke anzeigen",
-    show_led: "LED-Schalter anzeigen",
+    show_battery: "Batterie-Icon",
+    show_battery_level: "Batterie in %",
+    show_signal: "Signalstärke",
+    show_led: "LED-Schalter",
+    show_state_icon: "Zustands-Icon",
+    show_mute: "Stummschalt-Taste pro Melder",
+    icons_section: "Angezeigte Icons",
+    shorten_names: "Namen kürzen („Rauchmelder“ o. ä. entfernen)",
+    name_strip_words: "Zusätzlich entfernte Wörter",
     mute_all_mode: "„Alle stummschalten“ betrifft",
     sort: "Sortierung",
     co_threshold: "CO-Schwelle für CO-Alarm",
@@ -44,6 +49,8 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     sort_alarm_first: "Alarme zuerst",
     sort_config: "Wie konfiguriert",
     sort_name: "Nach Name",
+    name_strip_helper:
+      "Gilt nur für automatisch ermittelte Namen (Bereich / Gerätename), nicht für selbst vergebene. Würden zwei Melder dadurch gleich heißen, bleibt der volle Name.",
     notifications_helper:
       "Benachrichtigungen werden von einer Automation in Home Assistant verschickt – auch wenn kein Dashboard offen ist. Nach dem Speichern zeigt die Karte (für Admins) eine Schaltfläche zum Anlegen/Aktualisieren der Automation.",
   },
@@ -53,10 +60,15 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     display: "Display",
     show_header: "Show header",
     show_mute_all: "“Mute all” button",
-    show_battery: "Show battery icon",
-    show_battery_level: "Show battery percentage",
-    show_signal: "Show signal strength",
-    show_led: "Show LED switch",
+    show_battery: "Battery icon",
+    show_battery_level: "Battery percentage",
+    show_signal: "Signal strength",
+    show_led: "LED switch",
+    show_state_icon: "State icon",
+    show_mute: "Mute button per detector",
+    icons_section: "Visible icons",
+    shorten_names: "Shorten names (remove “smoke detector” etc.)",
+    name_strip_words: "Additional words to remove",
     mute_all_mode: "“Mute all” affects",
     sort: "Sort order",
     co_threshold: "CO threshold for CO alarm",
@@ -88,6 +100,8 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     sort_alarm_first: "Alarms first",
     sort_config: "As configured",
     sort_name: "By name",
+    name_strip_helper:
+      "Only applies to discovered names (area / device name), not to names you set. If two detectors would end up with the same name, the full name is kept.",
     notifications_helper:
       "Notifications are sent by an automation in Home Assistant – even when no dashboard is open. After saving, the card shows admins a button to create/update that automation.",
   },
@@ -135,12 +149,10 @@ export function configForm() {
           schema: [
             { name: "show_header", selector: { boolean: {} }, default: true },
             { name: "show_mute_all", selector: { boolean: {} }, default: true },
-            { name: "show_battery", selector: { boolean: {} }, default: true },
-            { name: "show_battery_level", selector: { boolean: {} }, default: true },
-            { name: "show_signal", selector: { boolean: {} }, default: true },
-            { name: "show_led", selector: { boolean: {} }, default: true },
           ],
         },
+        { name: "shorten_names", selector: { boolean: {} }, default: true },
+        { name: "name_strip_words", selector: { text: { multiple: true } } },
         {
           name: "mute_all_mode",
           selector: {
@@ -167,6 +179,25 @@ export function configForm() {
           },
         },
         { name: "co_threshold", selector: { number: { min: 1, max: 1000, mode: "box", unit_of_measurement: "ppm" } } },
+      ],
+    },
+    {
+      type: "expandable",
+      name: "",
+      title: l.icons_section,
+      schema: [
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "show_state_icon", selector: { boolean: {} }, default: true },
+            { name: "show_signal", selector: { boolean: {} }, default: true },
+            { name: "show_battery", selector: { boolean: {} }, default: true },
+            { name: "show_battery_level", selector: { boolean: {} }, default: true },
+            { name: "show_led", selector: { boolean: {} }, default: true },
+            { name: "show_mute", selector: { boolean: {} }, default: true },
+          ],
+        },
       ],
     },
     { type: "expandable", name: "colors", title: l.colors, schema: [colorGrid(STATES)] },
@@ -197,7 +228,8 @@ export function configForm() {
   return {
     schema,
     computeLabel: (field: { name: string; label?: string }) => field.label ?? l[field.name],
-    computeHelper: (field: { name: string }) => (field.name === "targets" ? l.notifications_helper : undefined),
+    computeHelper: (field: { name: string }) =>
+      field.name === "targets" ? l.notifications_helper : field.name === "name_strip_words" ? l.name_strip_helper : undefined,
     assertConfig: (config: CardConfig) => {
       if (config.notifications !== undefined && typeof config.notifications !== "object") {
         throw new Error("`notifications` must be an object.");

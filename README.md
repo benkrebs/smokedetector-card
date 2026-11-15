@@ -20,6 +20,8 @@ smoke, CO and combo alarms), but works with any smoke / CO `binary_sensor`.
 - **Critical notifications** (iOS critical alert / Android alarm stream) with a "Mute all" action button – sent by a
   Home Assistant automation, so they work even when no dashboard is open.
 - Zero configuration with X-Sense: all smoke / CO / combo alarms are discovered automatically.
+- **Short names**: "Rauchmelder Küche" becomes "Küche" (optional, own words configurable).
+- Every icon (state, signal, battery, LED, mute) can be shown or hidden.
 - Visual editor, German and English.
 
 <!-- ha-marketplace:exclude-start -->
@@ -82,10 +84,14 @@ notifications:
 | `show_header`        | `true`         | Show title, summary and "Mute all".                                                 |
 | `show_mute_all`      | `true`         | Show the "Mute all" button.                                                         |
 | `mute_all_mode`      | `all`          | `all`: press mute on every detector. `alarming`: only detectors that alarm (falls back to all when none does). |
+| `show_state_icon`    | `true`         | Show the state icon at the start of each row.                                       |
 | `show_battery`       | `true`         | Show the battery icon.                                                              |
 | `show_battery_level` | `true`         | Show the battery percentage.                                                        |
 | `show_signal`        | `true`         | Show the signal strength (4 bars = very good, 1 bar = very weak).                   |
 | `show_led`           | `true`         | Show the LED on / off switch (amber icon = on, grey = off).                         |
+| `show_mute`          | `true`         | Show the mute button in each row.                                                   |
+| `shorten_names`      | `true`         | Remove words like "Rauchmelder", "Feuermelder", "CO-Melder", "smoke detector", "X-Sense" from discovered names ("Rauchmelder Küche" → "Küche"). Names you set yourself are never changed; if two detectors would end up with the same name, the full name is kept. |
+| `name_strip_words`   | –              | Additional words to remove, e.g. `[XS01-M, Etage]`.                                 |
 | `sort`               | `alarm_first`  | `alarm_first`, `config` or `name`.                                                  |
 | `co_threshold`       | `50`           | CO ppm from which an alarm of a combo detector is shown as CO alarm.                |
 | `battery_low`        | `35`           | Battery % below which the battery counts as low (X-Sense reports 0 / 33 / 67 / 100). |

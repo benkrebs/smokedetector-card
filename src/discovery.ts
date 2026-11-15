@@ -1,3 +1,4 @@
+import { shortenName } from "./names";
 import type { CardConfig, DetectorConfig, HassEntityRegistryEntry, HomeAssistant, ResolvedDetector } from "./types";
 
 const XSENSE_PLATFORM = "xsense";
@@ -134,6 +135,10 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
   const auto = entries.length === 0;
   if (auto) entries = autoDiscover(hass);
 
+  const shorten = config.shorten_names !== false;
+  /** Full (unshortened) name per detector key, only for names that were shortened. */
+  const fullNames = new Map<string, string>();
+
   const seen = new Set<string>();
   const detectors: ResolvedDetector[] = [];
   for (const entry of entries) {
@@ -151,9 +156,16 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
 
     const deviceName = deviceDisplayName(hass, deviceId);
     const friendly = alarmEntity ? hass.states[alarmEntity]?.attributes.friendly_name : undefined;
+    let name = entry.name;
+    if (!name) {
+      const full = areaName(hass, alarmEntity, deviceId) || deviceName || friendly || alarmEntity || key;
+      name = shorten ? shortenName(full, config.name_strip_words ?? []) : full;
+      if (name !== full) fullNames.set(key, full);
+      else fullNames.delete(key);
+    }
     detectors.push({
       key,
-      name: entry.name || areaName(hass, alarmEntity, deviceId) || deviceName || friendly || alarmEntity || key,
+      name,
       deviceName,
       alarmEntity,
       muteEntity: entry.mute_entity ?? found.muteEntity,
@@ -167,6 +179,15 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
       ledEntity: entry.led_entity ?? found.ledEntity,
       muteAction: entry.mute_action,
     });
+  }
+  // Shortening must not make two detectors look the same: keep the full name for those.
+  if (fullNames.size) {
+    const count = new Map<string, number>();
+    for (const det of detectors) count.set(det.name, (count.get(det.name) ?? 0) + 1);
+    for (const det of detectors) {
+      const full = fullNames.get(det.key);
+      if (full && (count.get(det.name) ?? 0) > 1) det.name = full;
+    }
   }
   if (auto) detectors.sort((a, b) => a.name.localeCompare(b.name));
   return detectors;

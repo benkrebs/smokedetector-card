@@ -122,6 +122,12 @@ export interface CardConfig {
   show_battery_level?: boolean;
   show_signal?: boolean;
   show_led?: boolean;
+  show_state_icon?: boolean;
+  show_mute?: boolean;
+  /** Remove words like "Rauchmelder" / "smoke detector" from discovered names. Default true. */
+  shorten_names?: boolean;
+  /** Extra words removed from discovered names (in addition to the built-in list). */
+  name_strip_words?: string[];
   show_header?: boolean;
   sort?: SortMode;
   co_threshold?: number;

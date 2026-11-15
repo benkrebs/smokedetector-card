@@ -282,10 +282,12 @@ export class SmokedetectorCard extends LitElement {
 
     return html`
       <div class=${classes} style="--state-color: ${stateColor}">
-        <button class="state-icon" title=${d.deviceName ?? d.name} @click=${() => this._moreInfo(d.alarmEntity)}>
-          ${this._icon(config.icons?.[v.state], DEFAULT_STATE_ICONS[v.state])}
-        </button>
-        <button class="info" @click=${() => this._moreInfo(d.alarmEntity)}>
+        ${config.show_state_icon !== false
+          ? html`<button class="state-icon" title=${d.deviceName ?? d.name} @click=${() => this._moreInfo(d.alarmEntity)}>
+              ${this._icon(config.icons?.[v.state], DEFAULT_STATE_ICONS[v.state])}
+            </button>`
+          : nothing}
+        <button class="info" title=${d.deviceName ?? d.name} @click=${() => this._moreInfo(d.alarmEntity)}>
           <div class="name">${d.name}</div>
           <div class="secondary">${this._secondary(v)}</div>
         </button>
@@ -324,15 +326,17 @@ export class SmokedetectorCard extends LitElement {
               ${this._icon(undefined, mdiLedOn)}
             </button>`
           : nothing}
-        <button
-          class="mute ${this._feedback[d.key] === "busy" ? "busy" : ""}"
-          title=${this._t("mute")}
-          aria-label="${this._t("mute")}: ${d.name}"
-          ?disabled=${!v.canMute || this._feedback[d.key] === "busy"}
-          @click=${() => this._muteOne(v)}
-        >
-          ${this._feedbackIcon(d.key, mdiVolumeOff)}
-        </button>
+        ${config.show_mute !== false
+          ? html`<button
+              class="mute ${this._feedback[d.key] === "busy" ? "busy" : ""}"
+              title=${this._t("mute")}
+              aria-label="${this._t("mute")}: ${d.name}"
+              ?disabled=${!v.canMute || this._feedback[d.key] === "busy"}
+              @click=${() => this._muteOne(v)}
+            >
+              ${this._feedbackIcon(d.key, mdiVolumeOff)}
+            </button>`
+          : nothing}
       </div>
     `;
   }

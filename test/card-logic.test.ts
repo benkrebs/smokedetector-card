@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAutomation, normalizeTargets } from "../src/automation";
 import { resolveDetectors } from "../src/discovery";
+import { shortenName } from "../src/names";
 import { buildView, muteCall, signalBars, sortViews } from "../src/state";
 import { resolveColor } from "../src/theme";
 import type { CardConfig } from "../src/types";
@@ -21,7 +22,7 @@ function dig(value: unknown, ...path: (string | number)[]): unknown {
 describe("discovery", () => {
   it("auto-discovers X-Sense detectors and skips the base station", () => {
     const detectors = resolveDetectors(xsenseHass(), base);
-    expect(detectors.map((d) => d.name)).toEqual(["Flur", "Küche", "Rauchmelder Wohnzimmer"]);
+    expect(detectors.map((d) => d.name)).toEqual(["Flur", "Küche", "Wohnzimmer"]);
     const hall = detectors.find((d) => d.key === "dev_hall")!;
     expect(hall).toMatchObject({
       alarmEntity: "binary_sensor.flur_alarm_status",
@@ -43,9 +44,33 @@ describe("discovery", () => {
       devices: ["dev_living", "dev_kitchen"],
       detectors: [{ device_id: "dev_kitchen", name: "Küche oben", mute_entity: "script.mute_kitchen" }],
     });
-    expect(detectors.map((d) => d.name)).toEqual(["Rauchmelder Wohnzimmer", "Küche oben"]);
+    expect(detectors.map((d) => d.name)).toEqual(["Wohnzimmer", "Küche oben"]);
     expect(detectors[1].muteEntity).toBe("script.mute_kitchen");
     expect(muteCall(detectors[1])).toEqual({ action: "script.turn_on", target: { entity_id: "script.mute_kitchen" } });
+  });
+
+  it("shortens discovered names unless disabled or ambiguous", () => {
+    const names = (config: Partial<CardConfig>, hass = xsenseHass()) =>
+      resolveDetectors(hass, { ...base, ...config }).map((d) => d.name);
+    expect(names({ shorten_names: false })).toEqual(["Flur", "Küche", "Rauchmelder Wohnzimmer"]);
+    expect(names({ detectors: [{ device_id: "dev_living", name: "Rauchmelder Wohnzimmer" }] })).toEqual([
+      "Rauchmelder Wohnzimmer",
+    ]);
+    const hass = xsenseHass();
+    hass.devices.dev_living.name = "Rauchmelder Küche";
+    expect(names({ devices: ["dev_kitchen", "dev_living"] }, hass)).toEqual(["Küche", "Rauchmelder Küche"]);
+  });
+
+  it("removes detector words and punctuation from names", () => {
+    expect(shortenName("Rauchmelder Küche")).toBe("Küche");
+    expect(shortenName("Küche Feuermelder")).toBe("Küche");
+    expect(shortenName("CO-Melder (Keller)")).toBe("Keller");
+    expect(shortenName("Smoke Detector – Hallway")).toBe("Hallway");
+    expect(shortenName("X-Sense Rauchmelder: Bad")).toBe("Bad");
+    expect(shortenName("Kinderzimmer Rauchwarnmelder 2")).toBe("Kinderzimmer 2");
+    expect(shortenName("Flurmelder")).toBe("Flurmelder");
+    expect(shortenName("Rauchmelder")).toBe("Rauchmelder");
+    expect(shortenName("XS01 Büro", ["XS01"])).toBe("Büro");
   });
 
   it("accepts plain entity ids as detectors", () => {
@@ -112,11 +137,11 @@ describe("state", () => {
   it("pulls alarms to the top but keeps the order otherwise", () => {
     const hass = xsenseHass({ "binary_sensor.wohnzimmer_alarm_status": "on" });
     const views = resolveDetectors(hass, base).map((d) => buildView(hass, d, base));
-    expect(sortViews(views, base).map((v) => v.detector.name)).toEqual(["Rauchmelder Wohnzimmer", "Flur", "Küche"]);
+    expect(sortViews(views, base).map((v) => v.detector.name)).toEqual(["Wohnzimmer", "Flur", "Küche"]);
     expect(sortViews(views, { ...base, sort: "config" }).map((v) => v.detector.name)).toEqual([
       "Flur",
       "Küche",
-      "Rauchmelder Wohnzimmer",
+      "Wohnzimmer",
     ]);
   });
 });
