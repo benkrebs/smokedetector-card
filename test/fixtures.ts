@@ -43,6 +43,7 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
   add("dev_base", [
     { id: "binary_sensor.basis_alarm_status", state: "off", tk: "alarm_status" },
     { id: "sensor.basis_wifi_rssi", state: "-50", tk: "wifi_rssi" },
+    { id: "button.basis_fire_drill", state: "unknown", tk: "fire_drill" },
   ]);
   add("dev_living", smoke("wohnzimmer"));
   add("dev_other", [{ id: "light.lamp", state: "on" }], "hue");
@@ -66,5 +67,60 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
     user: { is_admin: true },
     callService: async () => undefined,
     callApi: async () => undefined as never,
+  };
+}
+
+/**
+ * Builds a fake `hass` for an X-Sense SBS50 base station that publishes its detectors through local MQTT
+ * discovery (firmware 1.8.x). Entity ids follow the discovery object ids `SBS50<station>_<detector>_<key>`.
+ */
+export function mqttHass(overrides: Record<string, string> = {}): HomeAssistant {
+  const hass = xsenseHass();
+  const states: Record<string, HassEntityState> = {};
+  const entities: Record<string, HassEntityRegistryEntry> = {};
+  const add = (device: string, specs: EntitySpec[]) => {
+    for (const s of specs) {
+      states[s.id] = {
+        entity_id: s.id,
+        state: overrides[s.id] ?? s.state,
+        attributes: { friendly_name: s.id, device_class: s.dc, unit_of_measurement: s.unit },
+      };
+      entities[s.id] = { entity_id: s.id, device_id: device, platform: "mqtt", translation_key: null };
+    }
+  };
+  const detector = (node: string, extra: EntitySpec[] = []): EntitySpec[] => [
+    { id: `binary_sensor.${node}_smokealarm`, state: "off", dc: "smoke" },
+    { id: `binary_sensor.${node}_xsense_muted`, state: "off" },
+    { id: `binary_sensor.${node}_battery`, state: "off", dc: "battery" },
+    { id: `binary_sensor.${node}_smokefault`, state: "off", dc: "problem" },
+    { id: `binary_sensor.${node}_lifeend`, state: "off", dc: "problem" },
+    { id: `binary_sensor.${node}_online`, state: "on", dc: "connectivity" },
+    { id: `button.${node}_self_test`, state: "unknown" },
+    { id: `button.${node}_mute`, state: "unknown" },
+    ...extra,
+  ];
+  add("mqtt_kitchen", detector("sbs50aaaa0001_11110001"));
+  add(
+    "mqtt_hall",
+    detector("sbs50aaaa0001_11110002", [
+      { id: "binary_sensor.sbs50aaaa0001_11110002_coalarm", state: "off", dc: "carbon_monoxide" },
+      { id: "binary_sensor.sbs50aaaa0001_11110002_cofault", state: "off", dc: "problem" },
+      { id: "sensor.sbs50aaaa0001_11110002_co_ppm", state: "0", dc: "carbon_monoxide", unit: "ppm" },
+    ]),
+  );
+  add("mqtt_base", [
+    { id: "siren.sbs50aaaa0001_xsense_fire_drill", state: "off" },
+    { id: "select.sbs50aaaa0001_fire_drill_duration", state: "10s" },
+    { id: "sensor.sbs50aaaa0001_wifi_rssi", state: "-60", dc: "signal_strength", unit: "dBm" },
+  ]);
+  return {
+    ...hass,
+    states,
+    entities,
+    devices: {
+      mqtt_kitchen: { id: "mqtt_kitchen", name: "Rauchmelder Küche", area_id: "kitchen", model: "XS01-M", manufacturer: "X-Sense" },
+      mqtt_hall: { id: "mqtt_hall", name: "Kombimelder Flur", area_id: "hall", model: "SC07-MR", manufacturer: "X-Sense" },
+      mqtt_base: { id: "mqtt_base", name: "SBS50", model: "SBS50", manufacturer: "X-Sense" },
+    },
   };
 }

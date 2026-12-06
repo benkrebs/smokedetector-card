@@ -90,6 +90,11 @@ notifications:
 | `show_signal`        | `true`         | Show the signal strength (4 bars = very good, 1 bar = very weak).                   |
 | `show_led`           | `true`         | Show the LED on / off switch (amber icon = on, grey = off).                         |
 | `show_mute`          | `true`         | Show the mute button in each row.                                                   |
+| `mute_only_when_alarming` | `true`    | Enable the mute buttons (per row and "Mute all") only while an alarm is active. Set to `false` to keep them always enabled. |
+| `show_self_test`     | `false`        | Show a self-test button in each row (tap twice to start). Disabled during an alarm. |
+| `show_fire_drill`    | `false`        | Show a fire drill button in the header (tap twice to start). Disabled during an alarm. |
+| `fire_drill_entities`| discovered     | Fire drill entities (`button`, `siren` or `script`). Default: the base station's MQTT siren `siren.*_fire_drill`, otherwise the X-Sense cloud `button.*_fire_drill`. |
+| `fire_drill_duration`| –              | Option written to the base station's `select.*_fire_drill_duration` before the drill starts. |
 | `shorten_names`      | `true`         | Remove words like "Rauchmelder", "Feuermelder", "CO-Melder", "smoke detector", "X-Sense" from discovered names ("Rauchmelder Küche" → "Küche"). Names you set yourself are never changed; if two detectors would end up with the same name, the full name is kept. |
 | `name_strip_words`   | –              | Additional words to remove, e.g. `[XS01-M, Etage]`.                                 |
 | `sort`               | `alarm_first`  | `alarm_first`, `config` or `name`.                                                  |
@@ -122,6 +127,9 @@ Colors accept Home Assistant theme color names (`red`, `deep-orange`, `amber`, `
 | `life_end_entity`     | `binary_sensor` that is `on` at end of life.                                                    |
 | `signal_entity`       | Signal `sensor`: X-Sense `rf_level` (`good` / `moderate` / `weak` / `no_signal`), dBm, `%` or a 0–3 level. |
 | `led_entity`          | `switch` (or `light` / `input_boolean`) that turns the detector LED on / off.                   |
+| `co_alarm_entity`     | Separate CO alarm `binary_sensor` of combo detectors (X-Sense MQTT: `*_coalarm`).               |
+| `fault_entity`        | `binary_sensor` (or list) that is `on` on a fault (X-Sense MQTT: `*_smokefault`, `*_cofault`).  |
+| `test_entity`         | Button that starts the self-test (X-Sense: `button.*_device_test`, MQTT: `button.*_self_test`). |
 
 Every entity you leave out is discovered from `device_id` (or from the device of `alarm_entity`).
 
@@ -184,6 +192,28 @@ that are not alarming are ignored during an alarm.
 
 > **Safety:** this card is a convenience. It does not replace the detectors themselves, their own app notifications,
 > or an emergency call. Test your setup with the detectors' test button.
+
+## X-Sense via local MQTT (SBS50)
+
+With base station firmware 1.8.x the SBS50 can publish its detectors to your own MQTT broker using
+Home Assistant MQTT discovery, without the X-Sense cloud. The card discovers these detectors automatically
+(every MQTT `binary_sensor.*_smokealarm`, `*_coalarm` or `*_heatalarm`) and uses:
+
+| Entity                               | Used for                    |
+| ------------------------------------ | --------------------------- |
+| `binary_sensor.*_smokealarm` / `*_heatalarm` | Alarm state         |
+| `binary_sensor.*_coalarm`            | CO alarm (combo detectors)  |
+| `binary_sensor.*_xsense_muted`       | Alarm silenced              |
+| `binary_sensor.*_battery`            | Battery low                 |
+| `binary_sensor.*_smokefault` / `*_cofault` | Fault                 |
+| `binary_sensor.*_lifeend`            | End of life                 |
+| `binary_sensor.*_online`             | Reachable                   |
+| `sensor.*_co_ppm`                    | CO ppm                      |
+| `button.*_mute` / `button.*_self_test` | Mute / self-test          |
+| `siren.*_fire_drill`, `select.*_fire_drill_duration` | Fire drill (base station) |
+
+The MQTT mute button stays available all the time, so the card itself decides when muting makes sense
+(`mute_only_when_alarming`). If your entity ids differ, set the entities per detector in YAML.
 
 ## Development
 

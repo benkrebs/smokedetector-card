@@ -73,6 +73,8 @@ export interface DetectorConfig {
   device_id?: string;
   name?: string;
   alarm_entity?: string;
+  /** Separate CO alarm `binary_sensor` of combo detectors (X-Sense MQTT: `*_coalarm`). */
+  co_alarm_entity?: string;
   mute_entity?: string;
   mute_state_entity?: string;
   battery_entity?: string;
@@ -84,6 +86,10 @@ export interface DetectorConfig {
   signal_entity?: string;
   /** Switch that turns the detector LED on / off. */
   led_entity?: string;
+  /** `binary_sensor`(s) that are `on` while the detector reports a fault (X-Sense MQTT: smoke / CO fault). */
+  fault_entity?: string | string[];
+  /** Button that starts the detector's self-test. */
+  test_entity?: string;
   mute_action?: MuteActionConfig;
 }
 
@@ -124,6 +130,16 @@ export interface CardConfig {
   show_led?: boolean;
   show_state_icon?: boolean;
   show_mute?: boolean;
+  /** Only enable mute buttons while an alarm is active. Default true. */
+  mute_only_when_alarming?: boolean;
+  /** Show a self-test button per detector. Default false. */
+  show_self_test?: boolean;
+  /** Show a fire drill button for the base station(s) in the header. Default false. */
+  show_fire_drill?: boolean;
+  /** Fire drill entities (`button` / `siren` / `script`). Default: discovered X-Sense base stations. */
+  fire_drill_entities?: string[];
+  /** Fire drill duration, written to the base station's duration `select` before the drill starts. */
+  fire_drill_duration?: string;
   /** Remove words like "Rauchmelder" / "smoke detector" from discovered names. Default true. */
   shorten_names?: boolean;
   /** Extra words removed from discovered names (in addition to the built-in list). */
@@ -145,6 +161,7 @@ export interface ResolvedDetector {
   name: string;
   deviceName?: string;
   alarmEntity?: string;
+  coAlarmEntity?: string;
   muteEntity?: string;
   muteStateEntity?: string;
   batteryEntity?: string;
@@ -154,6 +171,8 @@ export interface ResolvedDetector {
   lifeEndEntity?: string;
   signalEntity?: string;
   ledEntity?: string;
+  faultEntities?: string[];
+  testEntity?: string;
   muteAction?: MuteActionConfig;
 }
 
@@ -167,5 +186,17 @@ export interface DetectorView {
   signalBars?: SignalBars;
   /** LED switch state, undefined = no LED entity. */
   led?: "on" | "off" | "unavailable";
+  /** The detector has a usable mute entity / action. */
   canMute: boolean;
+  /** The mute button is enabled right now (respects `mute_only_when_alarming`). */
+  muteEnabled: boolean;
+  /** The detector has a usable self-test button. */
+  canTest: boolean;
+}
+
+/** A base station fire drill, after discovery. */
+export interface FireDrill {
+  entity: string;
+  /** `select` that holds the drill duration, if the base station has one. */
+  durationEntity?: string;
 }

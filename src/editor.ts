@@ -15,6 +15,14 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_led: "LED-Schalter",
     show_state_icon: "Zustands-Icon",
     show_mute: "Stummschalt-Taste pro Melder",
+    mute_only_when_alarming: "Stummschalten nur während eines Alarms",
+    show_self_test: "Selbsttest-Taste pro Melder",
+    show_fire_drill: "Taste „Alarmübung“ (Basisstation)",
+    fire_drill_entities: "Alarmübung-Entitäten (leer = automatisch)",
+    fire_drill_duration: "Dauer der Alarmübung (Option der Basisstation)",
+    tests_section: "Selbsttest und Alarmübung",
+    tests_helper:
+      "Beide Tasten müssen zweimal angetippt werden. Die Alarmübung lässt alle verbundenen Melder laut auslösen.",
     icons_section: "Angezeigte Icons",
     shorten_names: "Namen kürzen („Rauchmelder“ o. ä. entfernen)",
     name_strip_words: "Zusätzlich entfernte Wörter",
@@ -66,6 +74,13 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_led: "LED switch",
     show_state_icon: "State icon",
     show_mute: "Mute button per detector",
+    mute_only_when_alarming: "Only allow muting during an alarm",
+    show_self_test: "Self-test button per detector",
+    show_fire_drill: "“Fire drill” button (base station)",
+    fire_drill_entities: "Fire drill entities (empty = discover)",
+    fire_drill_duration: "Fire drill duration (base station option)",
+    tests_section: "Self-test and fire drill",
+    tests_helper: "Both buttons need two taps. The fire drill makes every linked detector sound loudly.",
     icons_section: "Visible icons",
     shorten_names: "Shorten names (remove “smoke detector” etc.)",
     name_strip_words: "Additional words to remove",
@@ -151,6 +166,7 @@ export function configForm() {
             { name: "show_mute_all", selector: { boolean: {} }, default: true },
           ],
         },
+        { name: "mute_only_when_alarming", selector: { boolean: {} }, default: true },
         { name: "shorten_names", selector: { boolean: {} }, default: true },
         { name: "name_strip_words", selector: { text: { multiple: true } } },
         {
@@ -200,6 +216,26 @@ export function configForm() {
         },
       ],
     },
+    {
+      type: "expandable",
+      name: "",
+      title: l.tests_section,
+      schema: [
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "show_self_test", selector: { boolean: {} } },
+            { name: "show_fire_drill", selector: { boolean: {} } },
+          ],
+        },
+        {
+          name: "fire_drill_entities",
+          selector: { entity: { multiple: true, domain: ["button", "siren", "script"] } },
+        },
+        { name: "fire_drill_duration", selector: { text: {} } },
+      ],
+    },
     { type: "expandable", name: "colors", title: l.colors, schema: [colorGrid(STATES)] },
     { type: "expandable", name: "battery_colors", title: l.battery_colors, schema: [colorGrid(BATTERY, "b_")] },
     {
@@ -229,7 +265,13 @@ export function configForm() {
     schema,
     computeLabel: (field: { name: string; label?: string }) => field.label ?? l[field.name],
     computeHelper: (field: { name: string }) =>
-      field.name === "targets" ? l.notifications_helper : field.name === "name_strip_words" ? l.name_strip_helper : undefined,
+      field.name === "targets"
+        ? l.notifications_helper
+        : field.name === "name_strip_words"
+          ? l.name_strip_helper
+          : field.name === "show_self_test"
+            ? l.tests_helper
+            : undefined,
     assertConfig: (config: CardConfig) => {
       if (config.notifications !== undefined && typeof config.notifications !== "object") {
         throw new Error("`notifications` must be an object.");

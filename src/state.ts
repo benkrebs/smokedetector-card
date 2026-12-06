@@ -3,6 +3,7 @@ import type {
   CardConfig,
   DetectorState,
   DetectorView,
+  FireDrill,
   HomeAssistant,
   ResolvedDetector,
   SignalBars,
@@ -24,9 +25,11 @@ function numericState(hass: HomeAssistant, entityId?: string): number | undefine
 export function detectorState(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): DetectorState {
   const stateOf = (entityId?: string) => (entityId ? hass.states[entityId]?.state : undefined);
   const alarm = stateOf(d.alarmEntity);
+  const coAlarm = stateOf(d.coAlarmEntity) === "on";
 
-  if (alarm === "on") {
+  if (alarm === "on" || coAlarm) {
     if (stateOf(d.muteStateEntity) === "on") return "muted";
+    if (coAlarm) return "co_alarm";
     const coPpm = numericState(hass, d.coEntity);
     const coThreshold = config.co_threshold ?? DEFAULT_CO_THRESHOLD;
     const alarmClass = d.alarmEntity ? hass.states[d.alarmEntity]?.attributes.device_class : undefined;
@@ -35,7 +38,10 @@ export function detectorState(hass: HomeAssistant, d: ResolvedDetector, config: 
   }
   if (alarm === undefined || alarm === "unavailable" || stateOf(d.connectivityEntity) === "off") return "offline";
   const status = stateOf(d.statusEntity);
-  if (stateOf(d.lifeEndEntity) === "on" || status === "malfunction" || status === "end_of_life") return "fault";
+  const faultReported = d.faultEntities?.some((id) => stateOf(id) === "on") ?? false;
+  if (stateOf(d.lifeEndEntity) === "on" || faultReported || status === "malfunction" || status === "end_of_life") {
+    return "fault";
+  }
   if (alarm === "off") return "ok";
   return "unknown";
 }
@@ -90,17 +96,24 @@ export function ledState(hass: HomeAssistant, d: ResolvedDetector): DetectorView
   return state === "on" || state === "off" ? state : "unavailable";
 }
 
+const isUsable = (hass: HomeAssistant, entityId?: string): boolean => {
+  const state = entityId ? hass.states[entityId]?.state : undefined;
+  return state !== undefined && state !== "unavailable";
+};
+
 export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
   if (d.muteAction?.action) return true;
-  if (!d.muteEntity) return false;
-  const state = hass.states[d.muteEntity]?.state;
-  return state !== undefined && state !== "unavailable";
+  return isUsable(hass, d.muteEntity);
 }
+
+/** Whether mute buttons are only enabled during an alarm (default) or always. */
+export const muteOnlyWhenAlarming = (config: CardConfig): boolean => config.mute_only_when_alarming !== false;
 
 export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): DetectorView {
   const battery = batteryInfo(hass, d, config);
   const state = detectorState(hass, d, config);
   const bars = signalBars(hass, d.signalEntity);
+  const muteable = canMute(hass, d);
   return {
     detector: d,
     state,
@@ -109,7 +122,9 @@ export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: Card
     coPpm: numericState(hass, d.coEntity),
     signalBars: state === "offline" && bars !== undefined ? 0 : bars,
     led: ledState(hass, d),
-    canMute: canMute(hass, d),
+    canMute: muteable,
+    muteEnabled: muteable && (!muteOnlyWhenAlarming(config) || isAlarming(state)),
+    canTest: isUsable(hass, d.testEntity),
   };
 }
 
@@ -168,4 +183,27 @@ export function muteCall(
   if (!d.muteEntity) return undefined;
   const { domain, service } = muteServiceFor(d.muteEntity);
   return { action: `${domain}.${service}`, target: { entity_id: d.muteEntity } };
+}
+
+/** Action used to start one entity (self-test / fire drill button, siren or script). */
+export function pressCall(entityId: string): { action: string; target: { entity_id: string } } {
+  const domain = entityId.split(".", 1)[0];
+  const service = domain === "button" || domain === "input_button" ? "press" : "turn_on";
+  return { action: `${domain}.${service}`, target: { entity_id: entityId } };
+}
+
+/**
+ * The calls that start a fire drill: first the duration (when configured and the base station has a
+ * duration `select`), then the drill itself.
+ */
+export function fireDrillCalls(
+  drill: FireDrill,
+  duration?: string,
+): { action: string; data?: Record<string, unknown>; target: { entity_id: string } }[] {
+  const calls: { action: string; data?: Record<string, unknown>; target: { entity_id: string } }[] = [];
+  if (duration && drill.durationEntity) {
+    calls.push({ action: "select.select_option", data: { option: duration }, target: { entity_id: drill.durationEntity } });
+  }
+  calls.push(pressCall(drill.entity));
+  return calls;
 }
