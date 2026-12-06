@@ -2,14 +2,16 @@
 
 A Home Assistant dashboard card that shows **many smoke and CO detectors** neatly stacked:
 location, state icon, battery icon and a mute button per detector, plus a **"Mute all"** button at the top.
-It can also set up an automation that sends **critical notifications** to your phones when an alarm goes off.
+Optionally it adds a **self-test** button per detector, a **"Test all"** button and a **fire drill** button for the
+base station. It can also set up an automation that sends **critical notifications** to your phones when an alarm goes off.
 
-Built for the [X-Sense integration](https://github.com/Jarnsen/ha-xsense-component_test) (auto-discovery of
-smoke, CO and combo alarms), but works with any smoke / CO `binary_sensor`.
+Built for X-Sense – both the [X-Sense cloud integration](https://github.com/Jarnsen/ha-xsense-component_test) and the
+**local MQTT** of the SBS50 base station (firmware 1.8.7+) – with auto-discovery of smoke, CO and combo alarms, but works
+with any smoke / CO `binary_sensor`.
 
 ![Smokedetector Card – light theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-light.png)
 ![Smokedetector Card – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-dark.png)
-![Smokedetector Card incl. Fire Drill and Self-test– dark theme](https://raw.githubusercontent.com/flomeister88/smokedetector-card/feature/mqtt-selftest-firedrill/docs/Screenshot_Fire_Drill_Self_test.png)
+![Smokedetector Card incl. fire drill and self-test – dark theme](https://raw.githubusercontent.com/flomeister88/smokedetector-card/feature/mqtt-selftest-firedrill/docs/Screenshot_Fire_Drill_Self_test.png)
 
 
 ## Features
@@ -18,16 +20,27 @@ smoke, CO and combo alarms), but works with any smoke / CO `binary_sensor`.
 - States: ready, smoke alarm, CO alarm, alarm silenced, fault (malfunction / end of life), unreachable, unknown.
 - **Configurable color per state** and per battery level (theme color names or any CSS color), optional custom icons.
 - **Mute all** button in the header – pulses red while an alarm is active.
+- **Mute only when it works:** X-Sense MQTT mute buttons are only enabled while an alarm is active (they have no effect
+  otherwise); optional for all detectors.
+- **Self-test** per detector and **"Test all"** in the header (optional, tap twice to start).
+- **Fire drill** for the base station (optional, tap twice), with the base station's **duration** as a dropdown in the
+  editor and a **Stop** button while an MQTT drill runs (stop is untested).
 - Alarms are pulled to the top, the alarming row pulses.
 - **Critical notifications** (iOS critical alert / Android alarm stream) with a "Mute all" action button – sent by a
   Home Assistant automation, so they work even when no dashboard is open.
-- Zero configuration with X-Sense: all smoke / CO / combo alarms are discovered automatically.
+- Zero configuration with X-Sense: all smoke / CO / combo alarms are discovered automatically, via the cloud
+  integration or the SBS50's local MQTT ([see below](#x-sense-via-local-mqtt-sbs50)).
 - **Short names**: "Rauchmelder Küche" becomes "Küche" (optional, own words configurable).
-- Every icon (state, signal, battery, LED, mute) can be shown or hidden.
+- Every icon (state, signal, battery, LED, mute, self-test) can be shown or hidden.
 - Visual editor, German and English.
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
+
+> The X-Sense MQTT support, self-test and fire drill are developed in the fork
+> [flomeister88/smokedetector-card](https://github.com/flomeister88/smokedetector-card) (branch
+> `feature/mqtt-selftest-firedrill`). Until they are released, install manually with `dist/smokedetector-card.js`
+> from that branch. The Marketplace / HACS links below install the original card without them.
 
 ### Marketplace (Home Assistant 2026.11+) / HACS
 
@@ -51,8 +64,20 @@ copy it to `config/www/`, and add `/local/smokedetector-card.js` as a dashboard 
 type: custom:smokedetector-card
 ```
 
-Without `devices` / `detectors` the card discovers every X-Sense smoke, CO and combo alarm (base stations are skipped).
-Without X-Sense it falls back to every `binary_sensor` with device class `smoke` or `carbon_monoxide`.
+Without `devices` / `detectors` the card discovers every X-Sense smoke, CO and combo alarm of the cloud integration
+(base stations are skipped). Without them it falls back to every `binary_sensor` with device class `smoke` or
+`carbon_monoxide` – this includes the detectors of the SBS50's local MQTT. If you use the cloud integration **and** MQTT,
+auto-discovery shows the cloud detectors; pick the MQTT detectors in the editor instead.
+
+With self-test and fire drill:
+
+```yaml
+type: custom:smokedetector-card
+show_self_test: true        # self-test button per detector
+show_self_test_all: true    # "Test all" button in the header
+show_fire_drill: true       # fire drill button in the header
+fire_drill_duration: "30 sec"   # optional, one of the base station's options
+```
 
 A typical configuration:
 
@@ -93,12 +118,11 @@ notifications:
 | `show_led`           | `true`         | Show the LED on / off switch (amber icon = on, grey = off).                         |
 | `show_mute`          | `true`         | Show the mute button in each row.                                                   |
 | `mute_only_when_alarming` | –         | `true`: enable the mute buttons (per row and "Mute all") only while an alarm is active. `false`: always enabled. Not set: only X-Sense MQTT mute buttons are limited to alarms, everything else behaves as before. |
-| `show_self_test`     | `false`        | Show a self-test button in each row (tap twice to start). Disabled during an alarm. |
-| `show_self_test_all` | `false`        | Show a "Test all detectors" button in the header that starts the self-test of every detector that has one (tap twice). Disabled during an alarm. |
-| `show_fire_drill`    | `false`        | Show a fire drill button in the header (tap twice to start). Disabled during an alarm. |
+| `show_self_test`     | `false`        | Show a self-test button in each row. See [Self-test and fire drill](#self-test-and-fire-drill). |
+| `show_self_test_all` | `false`        | Show a "Test all detectors" button in the header that starts the self-test of every detector that has one. |
+| `show_fire_drill`    | `false`        | Show a fire drill button in the header. |
 | `fire_drill_entities`| discovered     | Fire drill entities (`button`, `siren` or `script`). Default: the MQTT siren `siren.*_fire_drill` of an X-Sense base station (device manufacturer X-Sense or model `SBS*`), otherwise the X-Sense cloud `button.*_fire_drill`. Sirens of other devices are only used when listed here. |
 | `fire_drill_duration`| –              | Optional. Not set: the drill uses the duration currently set on the base station (`select.*_fire_drill_duration`). Set, e.g. `"60 sec"`: the card selects this option on the base station before every drill (it stays saved there). The visual editor offers the base station's options as a dropdown and shows the current setting. X-Sense MQTT only; cloud drills always last 30 seconds. |
-|                      |                | **Untested:** while an MQTT drill siren is on, the drill button turns into a **Stop** button (`siren.turn_off`, no confirmation). Not verified on real hardware yet. |
 | `shorten_names`      | `true`         | Remove words like "Rauchmelder", "Feuermelder", "CO-Melder", "smoke detector", "X-Sense" from discovered names ("Rauchmelder Küche" → "Küche"). Names you set yourself are never changed; if two detectors would end up with the same name, the full name is kept. |
 | `name_strip_words`   | –              | Additional words to remove, e.g. `[XS01-M, Etage]`.                                 |
 | `sort`               | `alarm_first`  | `alarm_first`, `config` or `name`.                                                  |
@@ -131,8 +155,8 @@ Colors accept Home Assistant theme color names (`red`, `deep-orange`, `amber`, `
 | `life_end_entity`     | `binary_sensor` that is `on` at end of life.                                                    |
 | `signal_entity`       | Signal `sensor`: X-Sense `rf_level` (`good` / `moderate` / `weak` / `no_signal`), dBm, `%` or a 0–3 level. |
 | `led_entity`          | `switch` (or `light` / `input_boolean`) that turns the detector LED on / off.                   |
-| `co_alarm_entity`     | Separate CO alarm `binary_sensor` of combo detectors (X-Sense MQTT: `*_coalarm`).               |
-| `fault_entity`        | `binary_sensor` (or list) that is `on` on a fault (X-Sense MQTT: `*_smokefault`, `*_cofault`).  |
+| `co_alarm_entity`     | Separate CO alarm `binary_sensor` of combo detectors (X-Sense MQTT: `*_co_status`).             |
+| `fault_entity`        | `binary_sensor` (or list) that is `on` on a fault (X-Sense MQTT: `*_smoke_fault_status`, `*_co_fault_status`). |
 | `test_entity`         | Button that starts the self-test (X-Sense: `button.*_device_test`, MQTT: `button.*_self_test`). |
 
 Every entity you leave out is discovered from `device_id` (or from the device of `alarm_entity`).
@@ -172,6 +196,30 @@ What the automation does:
 The automation is overwritten on every update from the card – change the card, not the automation.
 Use different `automation_id`s when you use several cards with notifications.
 
+## Self-test and fire drill
+
+Both start loud sirens, so every button needs **two taps**: the first one arms it (it turns orange and shows a hint),
+a second tap within 4 seconds starts it. They are disabled while an alarm is active.
+
+- **Self-test** (`show_self_test`, `show_self_test_all`): presses the detector's self-test button – X-Sense MQTT
+  `button.*_self_test`, X-Sense cloud `button.*_device_test` or your own `test_entity`. "Test all" presses it on every
+  detector that has one.
+- **Fire drill** (`show_fire_drill`): uses the MQTT siren `siren.*_fire_drill` of an X-Sense base station (device
+  manufacturer X-Sense or model `SBS*`). Without it, the cloud integration's fire drill button is used – it exists on
+  every detector, but only one is pressed because linked detectors sound together. Other sirens, buttons or scripts
+  only when listed in `fire_drill_entities`.
+- **Duration** (`fire_drill_duration`, MQTT only): see the options table. Empty keeps the base station's setting.
+- **Stop – untested:** while an MQTT drill siren is on, the fire drill button turns into a red **Stop** button that
+  switches the siren off (no confirmation). Not verified on real hardware yet.
+
+| Works with                | X-Sense cloud              | X-Sense MQTT (SBS50)          | Other devices                 |
+| ------------------------- | -------------------------- | ----------------------------- | ----------------------------- |
+| Mute only during an alarm | only with `mute_only_when_alarming: true` | ✅ by default  | only with `mute_only_when_alarming: true` |
+| Self-test / Test all      | ✅ (untested)              | ✅                            | MQTT `*_self_test`, otherwise `test_entity` |
+| Fire drill                | ✅ one detector button, 30 s (untested) | ✅ base station siren | via `fire_drill_entities` |
+| Duration dropdown         | –                          | ✅                            | –                             |
+| Stop button               | –                          | ✅ (untested)                 | sirens in `fire_drill_entities` |
+
 ## X-Sense notes
 
 The card uses these entities of the X-Sense integration (matched by their translation key, so renamed entity ids keep working):
@@ -185,6 +233,8 @@ The card uses these entities of the X-Sense integration (matched by their transl
 | `sensor.*_device_status`                       | Low battery / malfunction / end of life |
 | `binary_sensor.*_end_of_life`                  | End of life               |
 | `sensor.*_co`                                  | CO ppm (combo detectors)  |
+| `button.*_device_test`                         | Self-test                 |
+| `button.*_fire_drill`                          | Fire drill (one per detector) |
 
 The state entities of X-Sense are pushed through MQTT and are read-only – they cannot mute anything. Muting therefore
 always goes through the **`button.*_mute`** entities, which X-Sense creates for models whose app offers a mute action.
@@ -202,7 +252,8 @@ that are not alarming are ignored during an alarm.
 The SBS50 can now publish its detectors to your own MQTT broker using Home Assistant MQTT discovery, without
 the X-Sense cloud. With base station firmware version >=1.8.7, the MQTT integration also supports controlling
 entities (mute, self-test, fire drill and fire drill duration). The card discovers these detectors
-automatically (like every other MQTT `binary_sensor.*_smoke_status`, `*_co_status` or `*_heat_status`) and uses:
+automatically through their `smoke` / `carbon_monoxide` device class (with the cloud integration also installed, pick
+them in the editor) and uses:
 
 | Entity                                        | Used for                    |
 | --------------------------------------------- | --------------------------- |
@@ -216,8 +267,8 @@ automatically (like every other MQTT `binary_sensor.*_smoke_status`, `*_co_statu
 | `button.*_mute` / `button.*_self_test`        | Mute / self-test            |
 | `siren.*_fire_drill`, `select.*_fire_drill_duration` | Fire drill (base station) |
 
-The MQTT mute button is available all the time, so the card itself decides when muting makes sense
-(`mute_only_when_alarming`). Fire drill durations are the options of the base station's select, e.g.
+The MQTT mute button is available all the time but only has an effect during an alarm that is not silenced yet, so
+the card enables it only then (`mute_only_when_alarming`); it does not stop a self-test either. Fire drill durations are the options of the base station's select, e.g.
 `fire_drill_duration: "60 sec"`. The CO entities of combo detectors are not verified on real hardware yet;
 if your entity ids differ, set the entities per detector in YAML.
 
