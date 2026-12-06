@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildAutomation, normalizeTargets } from "../src/automation";
 import { resolveDetectors, resolveFireDrills } from "../src/discovery";
 import { shortenName } from "../src/names";
-import { buildView, fireDrillCalls, muteCall, signalBars, sortViews } from "../src/state";
+import { buildView, fireDrillCalls, muteCall, runningDrills, signalBars, sortViews } from "../src/state";
 import { resolveColor } from "../src/theme";
 import type { CardConfig } from "../src/types";
 import { mqttHass, xsenseHass } from "./fixtures";
@@ -306,6 +306,11 @@ describe("mute, self-test and fire drill", () => {
       { action: "siren.turn_on", target: { entity_id: siren } },
     ]);
     expect(fireDrillCalls(drills[0])).toEqual([{ action: "siren.turn_on", target: { entity_id: siren } }]);
+    // Only a sounding MQTT siren offers the stop action; cloud buttons can't be stopped.
+    expect(runningDrills(hass, drills)).toEqual([]);
+    hass.states[siren] = { ...hass.states[siren], state: "on" };
+    expect(runningDrills(hass, drills)).toEqual(drills);
+    expect(runningDrills(hass, [{ entity: "button.kuche_fire_drill" }])).toEqual([]);
     // Cloud: one drill button per detector, but only one drill is started.
     expect(resolveFireDrills(xsenseHass(), base)).toEqual([{ entity: "button.kuche_fire_drill", durationEntity: undefined }]);
     expect(resolveFireDrills(xsenseHass(), { ...base, fire_drill_entities: ["script.drill"] })[0].entity).toBe("script.drill");

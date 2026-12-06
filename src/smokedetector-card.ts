@@ -1,4 +1,4 @@
-import { mdiCheck, mdiCheckCircleOutline, mdiFireAlert, mdiLedOn, mdiSync, mdiVolumeOff } from "@mdi/js";
+import { mdiCheck, mdiCheckCircleOutline, mdiFireAlert, mdiLedOn, mdiStop, mdiSync, mdiVolumeOff } from "@mdi/js";
 import { html, LitElement, nothing, type PropertyValues, svg, type TemplateResult } from "lit";
 import {
   type AutomationStatus,
@@ -10,7 +10,7 @@ import {
 import { resolveDetectors, resolveFireDrills } from "./discovery";
 import { configForm } from "./editor";
 import { localize, type TranslationKey } from "./localize";
-import { buildView, fireDrillCalls, isAlarming, muteCall, pressCall, sortViews } from "./state";
+import { buildView, fireDrillCalls, isAlarming, muteCall, pressCall, runningDrills, sortViews } from "./state";
 import { cardStyles } from "./styles";
 import {
   BATTERY_ICONS,
@@ -290,6 +290,22 @@ export class SmokedetectorCard extends LitElement {
     });
   }
 
+  /**
+   * Stopping a running drill needs no confirmation.
+   * UNTESTED: switching the SBS50 siren off is documented to stop the drill, but not yet verified on real hardware.
+   */
+  private async _stopFireDrill(running: FireDrill[]): Promise<void> {
+    const hass = this.hass;
+    if (!hass || !running.length) return;
+    this._setFeedback(FIRE_DRILL_KEY, "busy");
+    try {
+      await Promise.all(running.map((f) => hass.callService("siren", "turn_off", {}, { entity_id: f.entity }, true)));
+      this._toast(this._t("fire_drill_stopped"));
+    } finally {
+      this._setFeedback(FIRE_DRILL_KEY);
+    }
+  }
+
   private async _syncAutomation(): Promise<void> {
     if (!this.hass || !this._automation) return;
     this._automationBusy = true;
@@ -452,6 +468,7 @@ export class SmokedetectorCard extends LitElement {
     const allBusy = this._feedback.__all__ === "busy";
     const drillFeedback = this._feedback[FIRE_DRILL_KEY];
     const showFireDrill = config.show_fire_drill === true && this._fireDrills.length > 0;
+    const drillsRunning = showFireDrill ? runningDrills(hass, this._fireDrills) : [];
     const drillAvailable = this._fireDrills.some((f) => {
       const state = hass.states[f.entity]?.state;
       return state !== undefined && state !== "unavailable";
@@ -477,7 +494,17 @@ export class SmokedetectorCard extends LitElement {
                     <span>${this._t("mute_all")}</span>
                   </button>`
                 : nothing}
-              ${showFireDrill
+              ${showFireDrill && drillsRunning.length
+                ? html`<button
+                    class="fire-drill stop ${drillFeedback === "busy" ? "busy" : ""}"
+                    title=${this._t("fire_drill_stop_hint")}
+                    ?disabled=${drillFeedback === "busy"}
+                    @click=${() => this._stopFireDrill(drillsRunning)}
+                  >
+                    ${this._feedbackIcon(FIRE_DRILL_KEY, mdiStop)}
+                    <span>${this._t("fire_drill_stop")}</span>
+                  </button>`
+                : showFireDrill
                 ? html`<button
                     class="fire-drill ${drillFeedback ?? ""}"
                     title=${this._t("fire_drill")}

@@ -214,3 +214,8 @@ export function fireDrillCalls(
   calls.push(pressCall(drill.entity));
   return calls;
 }
+
+/** Fire drill sirens that are sounding right now (only MQTT sirens report this and can be stopped). */
+export function runningDrills(hass: HomeAssistant, drills: FireDrill[]): FireDrill[] {
+  return drills.filter((f) => f.entity.startsWith("siren.") && hass.states[f.entity]?.state === "on");
+}

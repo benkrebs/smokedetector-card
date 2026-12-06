@@ -50,6 +50,8 @@ export const cardStyles = css`
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 8px;
     margin-inline-start: auto;
@@ -104,8 +106,14 @@ export const cardStyles = css`
     white-space: nowrap;
     transition: background-color 0.2s, color 0.2s, transform 0.1s;
   }
-  .fire-drill.confirm {
+  .fire-drill.confirm,
+  .fire-drill.stop {
     padding: 0 16px;
+  }
+  .fire-drill.stop {
+    background: var(--alarm-color);
+    color: var(--text-primary-color, #fff);
+    animation: pulse-shadow 1.4s infinite;
   }
   .fire-drill.confirm,
   .self-test.confirm {
@@ -334,6 +342,7 @@ export const cardStyles = css`
     .row.alarming,
     .row.alarming .state-icon,
     .mute-all.active,
+    .fire-drill.stop,
     .busy svg {
       animation: none;
     }

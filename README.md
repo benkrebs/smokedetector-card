@@ -95,6 +95,7 @@ notifications:
 | `show_fire_drill`    | `false`        | Show a fire drill button in the header (tap twice to start). Disabled during an alarm. |
 | `fire_drill_entities`| discovered     | Fire drill entities (`button`, `siren` or `script`). Default: the base station's MQTT siren `siren.*_fire_drill`, otherwise the X-Sense cloud `button.*_fire_drill`. |
 | `fire_drill_duration`| –              | Option written to the base station's `select.*_fire_drill_duration` before the drill starts. |
+|                      |                | **Untested:** while an MQTT drill siren is on, the drill button turns into a **Stop** button (`siren.turn_off`, no confirmation). Not verified on real hardware yet. |
 | `shorten_names`      | `true`         | Remove words like "Rauchmelder", "Feuermelder", "CO-Melder", "smoke detector", "X-Sense" from discovered names ("Rauchmelder Küche" → "Küche"). Names you set yourself are never changed; if two detectors would end up with the same name, the full name is kept. |
 | `name_strip_words`   | –              | Additional words to remove, e.g. `[XS01-M, Etage]`.                                 |
 | `sort`               | `alarm_first`  | `alarm_first`, `config` or `name`.                                                  |
