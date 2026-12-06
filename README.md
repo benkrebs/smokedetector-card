@@ -11,7 +11,7 @@ with any smoke / CO `binary_sensor`.
 
 ![Smokedetector Card – light theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-light.png)
 ![Smokedetector Card – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-dark.png)
-![Smokedetector Card incl. fire drill and self-test – dark theme](https://raw.githubusercontent.com/flomeister88/smokedetector-card/feature/mqtt-selftest-firedrill/docs/Screenshot_Fire_Drill_Self_test.png)
+![Smokedetector Card incl. fire drill and self-test – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/Screenshot_Fire_Drill_Self_test.png)
 
 
 ## Features
@@ -36,11 +36,6 @@ with any smoke / CO `binary_sensor`.
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
-
-> The X-Sense MQTT support, self-test and fire drill are developed in the fork
-> [flomeister88/smokedetector-card](https://github.com/flomeister88/smokedetector-card) (branch
-> `feature/mqtt-selftest-firedrill`). Until they are released, install manually with `dist/smokedetector-card.js`
-> from that branch. The Marketplace / HACS links below install the original card without them.
 
 ### Marketplace (Home Assistant 2026.11+) / HACS
 
