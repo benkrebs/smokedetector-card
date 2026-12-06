@@ -9,6 +9,8 @@ smoke, CO and combo alarms), but works with any smoke / CO `binary_sensor`.
 
 ![Smokedetector Card – light theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-light.png)
 ![Smokedetector Card – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-dark.png)
+![Smokedetector Card incl. Fire Drill and Self-test– dark theme](https://raw.githubusercontent.com/flomeister88/smokedetector-card/feature/mqtt-selftest-firedrill/docs/Screenshot_Fire_Drill_Self_test.png)
+
 
 ## Features
 
