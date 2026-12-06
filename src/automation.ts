@@ -60,7 +60,10 @@ export function buildAutomation(
     return call ? [{ ...call, continue_on_error: true }] : [];
   });
   const offerMute = n.mute_action !== false && muteSteps.length > 0 && targets.some(isMobileApp);
-  const alarmEntities = [...new Set(withAlarm.map((d) => d.alarmEntity as string))];
+  const alarmEntities = [
+    ...new Set(withAlarm.flatMap((d) => [d.alarmEntity as string, ...(d.coAlarmEntity ? [d.coAlarmEntity] : [])])),
+  ];
+  const coAlarmEntities = withAlarm.flatMap((d) => (d.coAlarmEntity ? [d.coAlarmEntity] : []));
   const tag = `smokedetector_card_${id}`;
 
   const notify = (target: string, title: string, message: string, alarm: boolean) => {
@@ -91,7 +94,10 @@ export function buildAutomation(
         location: "{{ names.get(trigger.entity_id, state_attr(trigger.entity_id, 'friendly_name')) }}",
         is_co:
           "{% set c = co_sensors.get(trigger.entity_id) %}" +
-          "{{ state_attr(trigger.entity_id, 'device_class') == 'carbon_monoxide' or " +
+          // Separate CO alarm sensors (X-Sense MQTT combos) only change the template when there are any,
+          // so existing automations stay up to date.
+          (coAlarmEntities.length ? "{{ trigger.entity_id in co_alarms or " : "{{ ") +
+          "state_attr(trigger.entity_id, 'device_class') == 'carbon_monoxide' or " +
           "(c is not none and states(c) | float(0) >= co_threshold) }}",
       },
     },
@@ -133,9 +139,12 @@ export function buildAutomation(
     max: 20,
     variables: {
       alarm_entities: alarmEntities,
-      names: Object.fromEntries(withAlarm.map((d) => [d.alarmEntity, d.name])),
+      names: Object.fromEntries(
+        withAlarm.flatMap((d) => [[d.alarmEntity, d.name], ...(d.coAlarmEntity ? [[d.coAlarmEntity, d.name]] : [])]),
+      ),
       co_sensors: Object.fromEntries(withAlarm.filter((d) => d.coEntity).map((d) => [d.alarmEntity, d.coEntity])),
       co_threshold: config.co_threshold ?? DEFAULT_CO_THRESHOLD,
+      ...(coAlarmEntities.length ? { co_alarms: coAlarmEntities } : {}),
     },
     triggers,
     conditions: [],

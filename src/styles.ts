@@ -41,6 +41,21 @@ export const cardStyles = css`
     gap: 12px;
     padding: 16px 16px 12px;
   }
+  /* With the extra fire drill button the actions move below the title on narrow cards. */
+  .header.has-drill {
+    flex-wrap: wrap;
+  }
+  .header.has-drill .heading {
+    flex-basis: 140px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+  }
   .heading {
     flex: 1;
     min-width: 0;
@@ -70,8 +85,40 @@ export const cardStyles = css`
     white-space: nowrap;
     transition: background-color 0.2s, color 0.2s, transform 0.1s;
   }
-  .mute-all:active:not(:disabled) {
+  .mute-all:active:not(:disabled),
+  .fire-drill:active:not(:disabled) {
     transform: scale(0.97);
+  }
+  /* Icon-only until armed, then it shows "Confirm". */
+  .fire-drill {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 8px;
+    border-radius: 20px;
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.15));
+    color: var(--primary-text-color);
+    font-weight: var(--ha-font-weight-medium, 500);
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s, transform 0.1s;
+  }
+  .fire-drill.confirm,
+  .fire-drill.stop {
+    padding: 0 16px;
+  }
+  .fire-drill.stop {
+    background: var(--alarm-color);
+    color: var(--text-primary-color, #fff);
+    animation: pulse-shadow 1.4s infinite;
+  }
+  .fire-drill.confirm,
+  .self-test.confirm {
+    background: var(--warning-color, #ffa600);
+    color: var(--text-primary-color, #fff);
   }
   .mute-all.active {
     background: var(--alarm-color);
@@ -224,6 +271,24 @@ export const cardStyles = css`
   .led:hover:not(:disabled) {
     background: var(--secondary-background-color, rgba(127, 127, 127, 0.15));
   }
+  .self-test {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--secondary-text-color);
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .self-test svg {
+    width: 22px;
+    height: 22px;
+  }
+  .self-test:hover:not(:disabled):not(.confirm) {
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.15));
+  }
   .mute {
     flex: none;
     display: flex;
@@ -277,6 +342,7 @@ export const cardStyles = css`
     .row.alarming,
     .row.alarming .state-icon,
     .mute-all.active,
+    .fire-drill.stop,
     .busy svg {
       animation: none;
     }

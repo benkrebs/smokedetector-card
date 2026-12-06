@@ -1,10 +1,37 @@
 import { shortenName } from "./names";
-import type { CardConfig, DetectorConfig, HassEntityRegistryEntry, HomeAssistant, ResolvedDetector } from "./types";
+import type {
+  CardConfig,
+  DetectorConfig,
+  FireDrill,
+  HassEntityRegistryEntry,
+  HomeAssistant,
+  ResolvedDetector,
+} from "./types";
 
 const XSENSE_PLATFORM = "xsense";
+const MQTT_PLATFORM = "mqtt";
+/**
+ * Entity id suffixes of the X-Sense SBS50 base station's local MQTT discovery (firmware 1.8.7), e.g.
+ * `binary_sensor.smoke_alarm_sbs50…_00000001_smoke_status`. The object ids of the discovery topics
+ * (`…_smokealarm`, `…_smokefault`, `…_lifeend`) are matched as well, in case HA uses those.
+ */
+const MQTT_ALARM_ID = /_(smoke|co|heat)_?(alarm|status)$/;
+const MQTT_CO_ALARM_ID = /_co_?(alarm|status)$/;
+const MQTT_FAULT_ID = /_(smoke|co|heat)_?fault(_status)?$/;
 const ALARM_DEVICE_CLASSES = ["smoke", "carbon_monoxide", "heat", "gas"];
 
 const domainOf = (entityId: string): string => entityId.split(".", 1)[0];
+
+/**
+ * An entity the X-Sense base station published through MQTT discovery: platform `mqtt` and a device whose
+ * manufacturer is X-Sense or whose model is a base station (`SBS50`). Other MQTT devices are never matched.
+ */
+export function isXsenseMqttEntity(hass: HomeAssistant, entityId?: string): boolean {
+  const entry = entityId ? hass.entities?.[entityId] : undefined;
+  if (entry?.platform !== MQTT_PLATFORM || !entry.device_id) return false;
+  const device = hass.devices?.[entry.device_id];
+  return /x-?sense/i.test(device?.manufacturer ?? "") || /^SBS/i.test(device?.model ?? "");
+}
 
 function deviceClass(hass: HomeAssistant, entityId: string): string | undefined {
   return hass.states[entityId]?.attributes.device_class;
@@ -35,30 +62,44 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
     is(domain)(e) && classes.includes(deviceClass(hass, e.entity_id) ?? "");
   const id = (domain: string, re: RegExp): Matcher => (e) => is(domain)(e) && re.test(e.entity_id);
 
+  // MQTT-only matchers come last, so the cloud integration and other devices resolve exactly as before.
+  // These match any MQTT device, not only X-Sense; they only add to what the original matchers find.
+  const mq = (domain: string, re: RegExp): Matcher => (e) => e.platform === MQTT_PLATFORM && id(domain, re)(e);
+
+  const alarmEntity = pick(
+    entries,
+    tk("binary_sensor", "alarm_status"),
+    dc("binary_sensor", "smoke"),
+    dc("binary_sensor", "carbon_monoxide"),
+    dc("binary_sensor", ...ALARM_DEVICE_CLASSES),
+    tk("binary_sensor", "alarm_active"),
+    mq("binary_sensor", MQTT_ALARM_ID),
+  );
+  const coAlarmEntity = pick(entries, mq("binary_sensor", MQTT_CO_ALARM_ID));
   return {
-    alarmEntity: pick(
-      entries,
-      tk("binary_sensor", "alarm_status"),
-      dc("binary_sensor", "smoke"),
-      dc("binary_sensor", "carbon_monoxide"),
-      dc("binary_sensor", ...ALARM_DEVICE_CLASSES),
-      tk("binary_sensor", "alarm_active"),
-    ),
+    alarmEntity,
+    coAlarmEntity: coAlarmEntity !== alarmEntity ? coAlarmEntity : undefined,
     muteEntity: pick(entries, tk("button", "mute"), id("button", /_(mute|stumm|silence|hush)$/)),
     muteStateEntity: pick(
       entries,
       tk("binary_sensor", "mute_status", "mute"),
       id("binary_sensor", /(silenced|stummgeschaltet|mute_status|_muted?$)/),
     ),
-    batteryEntity: pick(entries, dc("sensor", "battery"), dc("binary_sensor", "battery")),
+    batteryEntity: pick(entries, dc("sensor", "battery"), dc("binary_sensor", "battery"), mq("binary_sensor", /_battery(_status)?$/)),
     statusEntity: pick(entries, tk("sensor", "device_status")),
     coEntity: pick(
       entries,
       tk("sensor", "co_reading"),
       (e) => dc("sensor", "carbon_monoxide")(e) && !/peak/i.test(`${e.translation_key ?? ""}${e.entity_id}`),
+      mq("sensor", /_co_?ppm$/),
     ),
-    connectivityEntity: pick(entries, tk("binary_sensor", "connected"), dc("binary_sensor", "connectivity")),
-    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end")),
+    connectivityEntity: pick(
+      entries,
+      tk("binary_sensor", "connected"),
+      dc("binary_sensor", "connectivity"),
+      mq("binary_sensor", /_online(_status)?$/),
+    ),
+    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end"), mq("binary_sensor", /_(life_?end|end_of_life)$/)),
     signalEntity: pick(
       entries,
       tk("sensor", "rf_level"),
@@ -67,6 +108,8 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
       dc("sensor", "signal_strength"),
     ),
     ledEntity: pick(entries, tk("switch", "led_light"), id("switch", /_led(_light)?$/)),
+    faultEntities: entries.filter(mq("binary_sensor", MQTT_FAULT_ID)).map((e) => e.entity_id),
+    testEntity: pick(entries, tk("button", "test"), mq("button", /_self_?test$/)),
   };
 }
 
@@ -168,6 +211,7 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
       name,
       deviceName,
       alarmEntity,
+      coAlarmEntity: entry.co_alarm_entity ?? (entry.alarm_entity ? undefined : found.coAlarmEntity),
       muteEntity: entry.mute_entity ?? found.muteEntity,
       muteStateEntity: entry.mute_state_entity ?? found.muteStateEntity,
       batteryEntity: entry.battery_entity ?? found.batteryEntity,
@@ -177,6 +221,8 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
       lifeEndEntity: entry.life_end_entity ?? found.lifeEndEntity,
       signalEntity: entry.signal_entity ?? found.signalEntity,
       ledEntity: entry.led_entity ?? found.ledEntity,
+      faultEntities: entry.fault_entity !== undefined ? [entry.fault_entity].flat() : found.faultEntities,
+      testEntity: entry.test_entity ?? found.testEntity,
       muteAction: entry.mute_action,
     });
   }
@@ -191,4 +237,35 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
   }
   if (auto) detectors.sort((a, b) => a.name.localeCompare(b.name));
   return detectors;
+}
+
+/**
+ * Fire drill of the base station(s). Configured entities win. Otherwise the X-Sense base station's MQTT siren
+ * (`siren.*_fire_drill`, with its `select.*_fire_drill_duration`) is preferred over the cloud button,
+ * so a base station that is set up both ways does not start two drills.
+ */
+export function resolveFireDrills(hass: HomeAssistant, config: CardConfig): FireDrill[] {
+  const entries = Object.values(hass.entities ?? {});
+  const durationOf = (deviceId?: string | null): string | undefined =>
+    deviceId
+      ? entries.find(
+          (e) =>
+            e.device_id === deviceId &&
+            domainOf(e.entity_id) === "select" &&
+            /fire_?drill_?duration$/.test(e.entity_id) &&
+            isXsenseMqttEntity(hass, e.entity_id),
+        )?.entity_id
+      : undefined;
+  const drill = (entity: string): FireDrill => ({ entity, durationEntity: durationOf(hass.entities?.[entity]?.device_id) });
+
+  if (config.fire_drill_entities?.length) return config.fire_drill_entities.map(drill);
+  const mqtt = entries.filter(
+    (e) => domainOf(e.entity_id) === "siren" && /fire_?drill$/.test(e.entity_id) && isXsenseMqttEntity(hass, e.entity_id),
+  );
+  if (mqtt.length) return mqtt.map((e) => drill(e.entity_id));
+  // The cloud integration has a drill button on every detector; linked detectors sound together, so one is enough.
+  const cloud = entries.find(
+    (e) => e.platform === XSENSE_PLATFORM && domainOf(e.entity_id) === "button" && e.translation_key === "fire_drill",
+  );
+  return cloud ? [drill(cloud.entity_id)] : [];
 }
