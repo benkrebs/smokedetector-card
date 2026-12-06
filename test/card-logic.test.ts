@@ -291,9 +291,9 @@ describe("mute, self-test and fire drill", () => {
 
   it("prefers the MQTT fire drill siren and sets the duration first", () => {
     const hass = mqttHass();
-    hass.entities["button.basis_fire_drill"] = {
-      entity_id: "button.basis_fire_drill",
-      device_id: "dev_base",
+    hass.entities["button.kuche_fire_drill"] = {
+      entity_id: "button.kuche_fire_drill",
+      device_id: "dev_kitchen",
       platform: "xsense",
       translation_key: "fire_drill",
     };
@@ -306,7 +306,8 @@ describe("mute, self-test and fire drill", () => {
       { action: "siren.turn_on", target: { entity_id: siren } },
     ]);
     expect(fireDrillCalls(drills[0])).toEqual([{ action: "siren.turn_on", target: { entity_id: siren } }]);
-    expect(resolveFireDrills(xsenseHass(), base)).toEqual([{ entity: "button.basis_fire_drill", durationEntity: undefined }]);
+    // Cloud: one drill button per detector, but only one drill is started.
+    expect(resolveFireDrills(xsenseHass(), base)).toEqual([{ entity: "button.kuche_fire_drill", durationEntity: undefined }]);
     expect(resolveFireDrills(xsenseHass(), { ...base, fire_drill_entities: ["script.drill"] })[0].entity).toBe("script.drill");
   });
 });

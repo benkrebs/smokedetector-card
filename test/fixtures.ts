@@ -32,6 +32,7 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
     { id: `button.${slug}_device_test`, state: "unknown", tk: "test" },
     { id: `sensor.${slug}_rf_level`, state: "good", tk: "rf_level", dc: "enum" },
     { id: `switch.${slug}_led_light`, state: "on", tk: "led_light" },
+    { id: `button.${slug}_fire_drill`, state: "unknown", tk: "fire_drill" },
   ];
 
   add("dev_kitchen", smoke("kuche"));
@@ -43,7 +44,6 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
   add("dev_base", [
     { id: "binary_sensor.basis_alarm_status", state: "off", tk: "alarm_status" },
     { id: "sensor.basis_wifi_rssi", state: "-50", tk: "wifi_rssi" },
-    { id: "button.basis_fire_drill", state: "unknown", tk: "fire_drill" },
   ]);
   add("dev_living", smoke("wohnzimmer"));
   add("dev_other", [{ id: "light.lamp", state: "on" }], "hue");

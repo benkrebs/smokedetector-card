@@ -247,7 +247,9 @@ export function resolveFireDrills(hass: HomeAssistant, config: CardConfig): Fire
     (e) => e.platform === MQTT_PLATFORM && domainOf(e.entity_id) === "siren" && /fire_?drill$/.test(e.entity_id),
   );
   if (mqtt.length) return mqtt.map((e) => drill(e.entity_id));
-  return entries
-    .filter((e) => e.platform === XSENSE_PLATFORM && domainOf(e.entity_id) === "button" && e.translation_key === "fire_drill")
-    .map((e) => drill(e.entity_id));
+  // The cloud integration has a drill button on every detector; linked detectors sound together, so one is enough.
+  const cloud = entries.find(
+    (e) => e.platform === XSENSE_PLATFORM && domainOf(e.entity_id) === "button" && e.translation_key === "fire_drill",
+  );
+  return cloud ? [drill(cloud.entity_id)] : [];
 }
