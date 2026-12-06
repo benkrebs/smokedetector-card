@@ -1,4 +1,4 @@
-import { isXsenseMqttEntity } from "./discovery";
+import { domainOf, isXsenseMqttEntity } from "./discovery";
 import type {
   BatteryLevel,
   CardConfig,
@@ -97,10 +97,11 @@ export function ledState(hass: HomeAssistant, d: ResolvedDetector): DetectorView
   return state === "on" || state === "off" ? state : "unavailable";
 }
 
-const isUsable = (hass: HomeAssistant, entityId?: string): boolean => {
+/** The entity exists and is not `unavailable`. */
+export function isUsable(hass: HomeAssistant, entityId?: string): boolean {
   const state = entityId ? hass.states[entityId]?.state : undefined;
   return state !== undefined && state !== "unavailable";
-};
+}
 
 export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
   if (d.muteAction?.action) return true;
@@ -164,15 +165,23 @@ export function sortViews(views: DetectorView[], config: CardConfig): DetectorVi
   return indexed.map(({ v }) => v);
 }
 
-/** Action used to "press" a mute entity, depending on its domain. */
-export function muteServiceFor(entityId: string): { domain: string; service: string } {
-  const domain = entityId.split(".", 1)[0];
+/** A service call in automation form: `{action: "domain.service", data, target}`. */
+export interface ServiceCall {
+  action: string;
+  data?: Record<string, unknown>;
+  target?: Record<string, unknown>;
+}
+
+/** Service that "presses" an entity (mute / self-test / fire drill), depending on its domain. */
+export function serviceFor(entityId: string): { domain: string; service: string } {
+  const domain = domainOf(entityId);
   switch (domain) {
     case "button":
     case "input_button":
       return { domain, service: "press" };
     case "script":
     case "scene":
+    case "siren":
     case "switch":
     case "input_boolean":
       return { domain, service: "turn_on" };
@@ -183,34 +192,26 @@ export function muteServiceFor(entityId: string): { domain: string; service: str
   }
 }
 
-/** The `{action, data, target}` triple that mutes one detector, or undefined. */
-export function muteCall(
-  d: ResolvedDetector,
-): { action: string; data?: Record<string, unknown>; target?: Record<string, unknown> } | undefined {
-  if (d.muteAction?.action) return { action: d.muteAction.action, data: d.muteAction.data, target: d.muteAction.target };
-  if (!d.muteEntity) return undefined;
-  const { domain, service } = muteServiceFor(d.muteEntity);
-  return { action: `${domain}.${service}`, target: { entity_id: d.muteEntity } };
+/** The call that "presses" one entity. */
+export function pressCall(entityId: string): ServiceCall {
+  const { domain, service } = serviceFor(entityId);
+  return { action: `${domain}.${service}`, target: { entity_id: entityId } };
 }
 
-/** Action used to start one entity (self-test / fire drill button, siren or script). */
-export function pressCall(entityId: string): { action: string; target: { entity_id: string } } {
-  const domain = entityId.split(".", 1)[0];
-  const service = domain === "button" || domain === "input_button" ? "press" : "turn_on";
-  return { action: `${domain}.${service}`, target: { entity_id: entityId } };
+/** The call that mutes one detector, or undefined. */
+export function muteCall(d: ResolvedDetector): ServiceCall | undefined {
+  if (d.muteAction?.action) return { action: d.muteAction.action, data: d.muteAction.data, target: d.muteAction.target };
+  return d.muteEntity ? pressCall(d.muteEntity) : undefined;
 }
 
 /**
  * The calls that start a fire drill: first the duration (when configured and the base station has a
  * duration `select`), then the drill itself.
  */
-export function fireDrillCalls(
-  drill: FireDrill,
-  duration?: string,
-): { action: string; data?: Record<string, unknown>; target: { entity_id: string } }[] {
-  const calls: { action: string; data?: Record<string, unknown>; target: { entity_id: string } }[] = [];
-  if (duration && drill.durationEntity) {
-    calls.push({ action: "select.select_option", data: { option: duration }, target: { entity_id: drill.durationEntity } });
+export function fireDrillCalls(drill: FireDrill, duration?: string | number): ServiceCall[] {
+  const calls: ServiceCall[] = [];
+  if (duration !== undefined && duration !== "" && drill.durationEntity) {
+    calls.push({ action: "select.select_option", data: { option: String(duration) }, target: { entity_id: drill.durationEntity } });
   }
   calls.push(pressCall(drill.entity));
   return calls;

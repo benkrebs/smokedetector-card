@@ -1,4 +1,4 @@
-import { isXsenseMqttEntity } from "./discovery";
+import { isFireDrillDurationSelect } from "./discovery";
 import type { BatteryLevel, CardConfig, DetectorState, HomeAssistant } from "./types";
 
 type Schema = Record<string, unknown>;
@@ -152,8 +152,7 @@ const BATTERY: BatteryLevel[] = ["high", "medium", "low", "critical", "unknown"]
 export function fireDrillDuration(hass?: HomeAssistant): { options: string[]; current?: string } {
   if (!hass) return { options: [] };
   for (const e of Object.values(hass.entities ?? {})) {
-    if (!e.entity_id.startsWith("select.") || !/fire_?drill_?duration$/.test(e.entity_id)) continue;
-    if (!isXsenseMqttEntity(hass, e.entity_id)) continue;
+    if (!isFireDrillDurationSelect(hass, e.entity_id)) continue;
     const state = hass.states[e.entity_id];
     const options = state?.attributes.options;
     if (!Array.isArray(options) || !options.length) continue;
@@ -166,7 +165,6 @@ export function fireDrillDuration(hass?: HomeAssistant): { options: string[]; cu
 /** Schema for Home Assistant's built-in form editor (`getConfigForm`). */
 export function configForm(hass?: HomeAssistant) {
   const duration = fireDrillDuration(hass);
-  const durations = duration.options;
   const l = labels();
   const colorGrid = (keys: string[], labelPrefix = ""): Schema => ({
     type: "grid",
@@ -271,8 +269,8 @@ export function configForm(hass?: HomeAssistant) {
         },
         {
           name: "fire_drill_duration",
-          selector: durations.length
-            ? { select: { mode: "dropdown", options: durations.map((value) => ({ value, label: value })) } }
+          selector: duration.options.length
+            ? { select: { mode: "dropdown", options: duration.options.map((value) => ({ value, label: value })) } }
             : { text: {} },
         },
       ],
@@ -302,23 +300,19 @@ export function configForm(hass?: HomeAssistant) {
     },
   ];
 
+  const helpers: Record<string, string | undefined> = {
+    targets: l.notifications_helper,
+    name_strip_words: l.name_strip_helper,
+    mute_only_when_alarming: l.mute_only_helper,
+    fire_drill_duration: l.fire_drill_duration_helper.replace("{current}", duration.current ?? l.unknown_value),
+    show_self_test: l.tests_helper,
+    show_fire_drill: l.fire_drill_helper,
+  };
+
   return {
     schema,
     computeLabel: (field: { name: string; label?: string }) => field.label ?? l[field.name],
-    computeHelper: (field: { name: string }) =>
-      field.name === "targets"
-        ? l.notifications_helper
-        : field.name === "name_strip_words"
-          ? l.name_strip_helper
-          : field.name === "mute_only_when_alarming"
-            ? l.mute_only_helper
-            : field.name === "fire_drill_duration"
-              ? l.fire_drill_duration_helper.replace("{current}", duration.current ?? l.unknown_value)
-            : field.name === "show_self_test"
-            ? l.tests_helper
-            : field.name === "show_fire_drill"
-            ? l.fire_drill_helper
-            : undefined,
+    computeHelper: (field: { name: string }) => helpers[field.name],
     assertConfig: (config: CardConfig) => {
       if (config.notifications !== undefined && typeof config.notifications !== "object") {
         throw new Error("`notifications` must be an object.");

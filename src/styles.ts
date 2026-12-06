@@ -41,11 +41,11 @@ export const cardStyles = css`
     gap: 12px;
     padding: 16px 16px 12px;
   }
-  /* With the extra fire drill button the actions move below the title on narrow cards. */
-  .header.has-drill {
+  /* With the extra test / fire drill buttons the actions move below the title on narrow cards. */
+  .header.has-extra-actions {
     flex-wrap: wrap;
   }
-  .header.has-drill .heading {
+  .header.has-extra-actions .heading {
     flex-basis: 140px;
   }
   .actions {
@@ -86,11 +86,11 @@ export const cardStyles = css`
     transition: background-color 0.2s, color 0.2s, transform 0.1s;
   }
   .mute-all:active:not(:disabled),
-  .fire-drill:active:not(:disabled) {
+  .header-action:active:not(:disabled) {
     transform: scale(0.97);
   }
-  /* Icon-only until armed, then it shows "Confirm". */
-  .fire-drill {
+  /* "Test all" / fire drill: icon-only until armed, then it shows "Confirm". */
+  .header-action {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -106,16 +106,16 @@ export const cardStyles = css`
     white-space: nowrap;
     transition: background-color 0.2s, color 0.2s, transform 0.1s;
   }
-  .fire-drill.confirm,
-  .fire-drill.stop {
+  .header-action.confirm,
+  .header-action.stop {
     padding: 0 16px;
   }
-  .fire-drill.stop {
+  .header-action.stop {
     background: var(--alarm-color);
     color: var(--text-primary-color, #fff);
     animation: pulse-shadow 1.4s infinite;
   }
-  .fire-drill.confirm,
+  .header-action.confirm,
   .self-test.confirm {
     background: var(--warning-color, #ffa600);
     color: var(--text-primary-color, #fff);
@@ -342,7 +342,7 @@ export const cardStyles = css`
     .row.alarming,
     .row.alarming .state-icon,
     .mute-all.active,
-    .fire-drill.stop,
+    .header-action.stop,
     .busy svg {
       animation: none;
     }

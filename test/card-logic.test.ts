@@ -3,7 +3,7 @@ import { buildAutomation, normalizeTargets } from "../src/automation";
 import { resolveDetectors, resolveFireDrills } from "../src/discovery";
 import { fireDrillDuration } from "../src/editor";
 import { shortenName } from "../src/names";
-import { buildView, fireDrillCalls, muteCall, runningDrills, signalBars, sortViews } from "../src/state";
+import { buildView, fireDrillCalls, muteCall, pressCall, runningDrills, signalBars, sortViews } from "../src/state";
 import { resolveColor } from "../src/theme";
 import type { CardConfig } from "../src/types";
 import { mqttHass, xsenseHass } from "./fixtures";
@@ -291,6 +291,18 @@ describe("mute, self-test and fire drill", () => {
     expect(mqtt({})).toMatchObject({ canMute: true, muteEnabled: false });
     expect(mqtt({ [alarm]: "on" }).muteEnabled).toBe(true);
     expect(mqtt({}, { ...base, mute_only_when_alarming: false }).muteEnabled).toBe(true);
+  });
+
+  it("presses entities with the service of their domain", () => {
+    expect(pressCall("button.a")).toEqual({ action: "button.press", target: { entity_id: "button.a" } });
+    expect(pressCall("siren.a").action).toBe("siren.turn_on");
+    expect(pressCall("script.a").action).toBe("script.turn_on");
+    expect(pressCall("automation.a").action).toBe("automation.trigger");
+    expect(pressCall("light.a").action).toBe("homeassistant.turn_on");
+    // A duration written as a YAML number is sent as the select option text; an empty one is skipped.
+    const drill = { entity: "siren.a", durationEntity: "select.d" };
+    expect(fireDrillCalls(drill, 60)[0]).toMatchObject({ data: { option: "60" } });
+    expect(fireDrillCalls(drill, "")).toEqual([pressCall("siren.a")]);
   });
 
   it("finds the self-test button", () => {

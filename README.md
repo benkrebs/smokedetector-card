@@ -13,7 +13,6 @@ with any smoke / CO `binary_sensor`.
 ![Smokedetector Card – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/screenshot-dark.png)
 ![Smokedetector Card incl. fire drill and self-test – dark theme](https://raw.githubusercontent.com/benkrebs/smokedetector-card/main/docs/Screenshot_Fire_Drill_Self_test.png)
 
-
 ## Features
 
 - One row per detector: **location** (area, device name or your own), **state icon**, **signal bars** (1–4), **battery icon** (+ %), **LED switch** (icon color = LED on / off), **mute button**.

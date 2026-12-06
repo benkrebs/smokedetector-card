@@ -20,7 +20,7 @@ const MQTT_CO_ALARM_ID = /_co_?(alarm|status)$/;
 const MQTT_FAULT_ID = /_(smoke|co|heat)_?fault(_status)?$/;
 const ALARM_DEVICE_CLASSES = ["smoke", "carbon_monoxide", "heat", "gas"];
 
-const domainOf = (entityId: string): string => entityId.split(".", 1)[0];
+export const domainOf = (entityId: string): string => entityId.split(".", 1)[0];
 
 /**
  * An entity the X-Sense base station published through MQTT discovery: platform `mqtt` and a device whose
@@ -31,6 +31,11 @@ export function isXsenseMqttEntity(hass: HomeAssistant, entityId?: string): bool
   if (entry?.platform !== MQTT_PLATFORM || !entry.device_id) return false;
   const device = hass.devices?.[entry.device_id];
   return /x-?sense/i.test(device?.manufacturer ?? "") || /^SBS/i.test(device?.model ?? "");
+}
+
+/** The X-Sense base station's MQTT `select` that holds the fire drill duration. */
+export function isFireDrillDurationSelect(hass: HomeAssistant, entityId: string): boolean {
+  return domainOf(entityId) === "select" && /fire_?drill_?duration$/.test(entityId) && isXsenseMqttEntity(hass, entityId);
 }
 
 function deviceClass(hass: HomeAssistant, entityId: string): string | undefined {
@@ -248,13 +253,7 @@ export function resolveFireDrills(hass: HomeAssistant, config: CardConfig): Fire
   const entries = Object.values(hass.entities ?? {});
   const durationOf = (deviceId?: string | null): string | undefined =>
     deviceId
-      ? entries.find(
-          (e) =>
-            e.device_id === deviceId &&
-            domainOf(e.entity_id) === "select" &&
-            /fire_?drill_?duration$/.test(e.entity_id) &&
-            isXsenseMqttEntity(hass, e.entity_id),
-        )?.entity_id
+      ? entries.find((e) => e.device_id === deviceId && isFireDrillDurationSelect(hass, e.entity_id))?.entity_id
       : undefined;
   const drill = (entity: string): FireDrill => ({ entity, durationEntity: durationOf(hass.entities?.[entity]?.device_id) });
 
