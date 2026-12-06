@@ -90,6 +90,8 @@ export interface DetectorConfig {
   fault_entity?: string | string[];
   /** Button that starts the detector's self-test. */
   test_entity?: string;
+  /** Cloud device of the same physical detector (local first: MQTT entities win, the cloud fills the gaps). */
+  cloud_device_id?: string;
   mute_action?: MuteActionConfig;
 }
 
@@ -134,6 +136,8 @@ export interface CardConfig {
   mute_only_when_alarming?: boolean;
   /** Show a self-test button per detector. Default false. */
   show_self_test?: boolean;
+  /** Merge X-Sense cloud and MQTT devices of the same detector, preferring MQTT. Default true. */
+  local_first?: boolean;
   /** Show a button in the header that starts the self-test of every detector. Default false. */
   show_self_test_all?: boolean;
   /** Show a fire drill button for the base station(s) in the header. Default false. */
