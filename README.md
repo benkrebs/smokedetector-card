@@ -197,9 +197,10 @@ that are not alarming are ignored during an alarm.
 
 ## X-Sense via local MQTT (SBS50)
 
-With base station firmware 1.8.7 the SBS50 can publish its detectors to your own MQTT broker using
-Home Assistant MQTT discovery, without the X-Sense cloud. The card discovers these detectors automatically
-(every MQTT `binary_sensor.*_smoke_status`, `*_co_status` or `*_heat_status`) and uses:
+The SBS50 can now publish its detectors to your own MQTT broker using Home Assistant MQTT discovery, without
+the X-Sense cloud. With base station firmware version >=1.8.7, the MQTT integration also supports controlling
+entities (mute, self-test, fire drill and fire drill duration). The card discovers these detectors
+automatically (like every other MQTT `binary_sensor.*_smoke_status`, `*_co_status` or `*_heat_status`) and uses:
 
 | Entity                                        | Used for                    |
 | --------------------------------------------- | --------------------------- |
