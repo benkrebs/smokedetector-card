@@ -1,3 +1,4 @@
+import { isXsenseMqttEntity } from "./discovery";
 import type {
   BatteryLevel,
   CardConfig,
@@ -113,7 +114,7 @@ export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
  */
 export function muteOnlyWhenAlarming(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): boolean {
   if (config.mute_only_when_alarming !== undefined) return config.mute_only_when_alarming;
-  return !d.muteAction?.action && !!d.muteEntity && hass.entities?.[d.muteEntity]?.platform === "mqtt";
+  return !d.muteAction?.action && isXsenseMqttEntity(hass, d.muteEntity);
 }
 
 export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): DetectorView {

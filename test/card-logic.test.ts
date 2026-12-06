@@ -312,6 +312,13 @@ describe("mute, self-test and fire drill", () => {
     hass.states[duration] = { ...hass.states[duration], attributes: { options: ["30 sec", "60 sec", "5 min"] } };
     expect(fireDrillDuration(hass)).toEqual({ options: ["30 sec", "60 sec", "5 min"], current: "30 sec" });
     expect(fireDrillDuration(xsenseHass())).toEqual({ options: [] });
+    // A siren of another MQTT device is never taken for the X-Sense fire drill.
+    const other = mqttHass();
+    delete other.entities[siren];
+    other.devices.garage = { id: "garage", name: "Alarm siren", manufacturer: "Acme", model: "S1" };
+    other.entities["siren.garage_fire_drill"] = { entity_id: "siren.garage_fire_drill", device_id: "garage", platform: "mqtt" };
+    other.states["siren.garage_fire_drill"] = { entity_id: "siren.garage_fire_drill", state: "off", attributes: {} };
+    expect(resolveFireDrills(other, base)).toEqual([]);
     // Only a sounding MQTT siren offers the stop action; cloud buttons can't be stopped.
     expect(runningDrills(hass, drills)).toEqual([]);
     hass.states[siren] = { ...hass.states[siren], state: "on" };

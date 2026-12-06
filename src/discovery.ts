@@ -22,6 +22,17 @@ const ALARM_DEVICE_CLASSES = ["smoke", "carbon_monoxide", "heat", "gas"];
 
 const domainOf = (entityId: string): string => entityId.split(".", 1)[0];
 
+/**
+ * An entity the X-Sense base station published through MQTT discovery: platform `mqtt` and a device whose
+ * manufacturer is X-Sense or whose model is a base station (`SBS50`). Other MQTT devices are never matched.
+ */
+export function isXsenseMqttEntity(hass: HomeAssistant, entityId?: string): boolean {
+  const entry = entityId ? hass.entities?.[entityId] : undefined;
+  if (entry?.platform !== MQTT_PLATFORM || !entry.device_id) return false;
+  const device = hass.devices?.[entry.device_id];
+  return /x-?sense/i.test(device?.manufacturer ?? "") || /^SBS/i.test(device?.model ?? "");
+}
+
 function deviceClass(hass: HomeAssistant, entityId: string): string | undefined {
   return hass.states[entityId]?.attributes.device_class;
 }
@@ -52,7 +63,7 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
   const id = (domain: string, re: RegExp): Matcher => (e) => is(domain)(e) && re.test(e.entity_id);
 
   // MQTT-only matchers come last, so the cloud integration and other devices resolve exactly as before.
-  const mq = (domain: string, re: RegExp): Matcher => (e) => e.platform === MQTT_PLATFORM && id(domain, re)(e);
+  const mq = (domain: string, re: RegExp): Matcher => (e) => id(domain, re)(e) && isXsenseMqttEntity(hass, e.entity_id);
 
   const alarmEntity = pick(
     entries,
@@ -228,7 +239,7 @@ export function resolveDetectors(hass: HomeAssistant, config: CardConfig): Resol
 }
 
 /**
- * Fire drill of the base station(s). Configured entities win. Otherwise the local MQTT siren
+ * Fire drill of the base station(s). Configured entities win. Otherwise the X-Sense base station's MQTT siren
  * (`siren.*_fire_drill`, with its `select.*_fire_drill_duration`) is preferred over the cloud button,
  * so a base station that is set up both ways does not start two drills.
  */
@@ -237,14 +248,18 @@ export function resolveFireDrills(hass: HomeAssistant, config: CardConfig): Fire
   const durationOf = (deviceId?: string | null): string | undefined =>
     deviceId
       ? entries.find(
-          (e) => e.device_id === deviceId && domainOf(e.entity_id) === "select" && /fire_?drill_?duration$/.test(e.entity_id),
+          (e) =>
+            e.device_id === deviceId &&
+            domainOf(e.entity_id) === "select" &&
+            /fire_?drill_?duration$/.test(e.entity_id) &&
+            isXsenseMqttEntity(hass, e.entity_id),
         )?.entity_id
       : undefined;
   const drill = (entity: string): FireDrill => ({ entity, durationEntity: durationOf(hass.entities?.[entity]?.device_id) });
 
   if (config.fire_drill_entities?.length) return config.fire_drill_entities.map(drill);
   const mqtt = entries.filter(
-    (e) => e.platform === MQTT_PLATFORM && domainOf(e.entity_id) === "siren" && /fire_?drill$/.test(e.entity_id),
+    (e) => domainOf(e.entity_id) === "siren" && /fire_?drill$/.test(e.entity_id) && isXsenseMqttEntity(hass, e.entity_id),
   );
   if (mqtt.length) return mqtt.map((e) => drill(e.entity_id));
   // The cloud integration has a drill button on every detector; linked detectors sound together, so one is enough.

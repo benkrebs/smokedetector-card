@@ -1,3 +1,4 @@
+import { isXsenseMqttEntity } from "./discovery";
 import type { BatteryLevel, CardConfig, DetectorState, HomeAssistant } from "./types";
 
 type Schema = Record<string, unknown>;
@@ -148,6 +149,7 @@ export function fireDrillDuration(hass?: HomeAssistant): { options: string[]; cu
   if (!hass) return { options: [] };
   for (const e of Object.values(hass.entities ?? {})) {
     if (!e.entity_id.startsWith("select.") || !/fire_?drill_?duration$/.test(e.entity_id)) continue;
+    if (!isXsenseMqttEntity(hass, e.entity_id)) continue;
     const state = hass.states[e.entity_id];
     const options = state?.attributes.options;
     if (!Array.isArray(options) || !options.length) continue;
