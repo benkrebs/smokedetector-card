@@ -21,12 +21,14 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_self_test: "Selbsttest-Taste pro Melder",
     show_fire_drill: "Taste „Alarmübung“ (Basisstation)",
     show_self_test_all: "Taste „Alle Melder testen“",
-    fire_drill_entities: "Alarmübung-Entitäten (leer = automatisch)",
+    fire_drill_entities: "Alarmübung-Entitäten (leer = X-Sense automatisch erkennen)",
     fire_drill_duration: "Dauer der Alarmübung (optional)",
     fire_drill_duration_helper:
       "Leer lassen: Es gilt die an der Basisstation eingestellte Dauer (aktuell: {current}). Mit einer Auswahl wird diese Dauer vor jeder Übung an der Basisstation eingestellt und bleibt dort gespeichert. Gilt nur für X-Sense über MQTT; über die Cloud dauert die Übung immer 30 Sekunden.",
     unknown_value: "unbekannt",
     tests_section: "Selbsttest und Alarmübung",
+    fire_drill_helper:
+      "Nur X-Sense: Verwendet wird die MQTT-Sirene einer X-Sense-Basisstation (Hersteller X-Sense oder Modell SBS…) oder, falls es die nicht gibt, die Übungstaste der X-Sense-Cloud-Integration. Andere Sirenen nur, wenn du sie unten unter „Alarmübung-Entitäten“ einträgst.",
     tests_helper:
       "Beide Tasten müssen zweimal angetippt werden. Die Alarmübung lässt alle verbundenen Melder laut auslösen.",
     icons_section: "Angezeigte Icons",
@@ -85,12 +87,14 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_self_test: "Self-test button per detector",
     show_fire_drill: "“Fire drill” button (base station)",
     show_self_test_all: "“Test all detectors” button",
-    fire_drill_entities: "Fire drill entities (empty = discover)",
+    fire_drill_entities: "Fire drill entities (empty = discover X-Sense)",
     fire_drill_duration: "Fire drill duration (optional)",
     fire_drill_duration_helper:
       "Leave empty to use the duration set on the base station (currently: {current}). If you pick one, it is set on the base station before every drill and stays saved there. Only for X-Sense via MQTT; via the cloud a drill always lasts 30 seconds.",
     unknown_value: "unknown",
     tests_section: "Self-test and fire drill",
+    fire_drill_helper:
+      "X-Sense only: uses the MQTT siren of an X-Sense base station (manufacturer X-Sense or model SBS…), otherwise the X-Sense cloud integration's drill button. Other sirens only if you add them under “Fire drill entities” below.",
     tests_helper: "Both buttons need two taps. The fire drill makes every linked detector sound loudly.",
     icons_section: "Visible icons",
     shorten_names: "Shorten names (remove “smoke detector” etc.)",
@@ -312,6 +316,8 @@ export function configForm(hass?: HomeAssistant) {
               ? l.fire_drill_duration_helper.replace("{current}", duration.current ?? l.unknown_value)
             : field.name === "show_self_test"
             ? l.tests_helper
+            : field.name === "show_fire_drill"
+            ? l.fire_drill_helper
             : undefined,
     assertConfig: (config: CardConfig) => {
       if (config.notifications !== undefined && typeof config.notifications !== "object") {

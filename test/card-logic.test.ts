@@ -238,6 +238,14 @@ describe("X-Sense via local MQTT (SBS50)", () => {
     });
   });
 
+  it("matches the MQTT detector entities of any manufacturer", () => {
+    const hass = mqttHass();
+    hass.devices.mqtt_kitchen = { ...hass.devices.mqtt_kitchen, manufacturer: "Acme", model: "S1" };
+    const d = resolveDetectors(hass, base).find((x) => x.key === "mqtt_kitchen")!;
+    expect(d.faultEntities).toEqual([`binary_sensor.${kitchen}_smoke_fault_status`]);
+    expect(d.testEntity).toBe(`button.${kitchen}_self_test`);
+  });
+
   it("maps MQTT states, including the separate CO alarm and fault sensors", () => {
     expect(view({}).state).toBe("ok");
     expect(view({ [`binary_sensor.${kitchen}_smoke_status`]: "on" }).state).toBe("alarm");

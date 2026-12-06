@@ -63,7 +63,8 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
   const id = (domain: string, re: RegExp): Matcher => (e) => is(domain)(e) && re.test(e.entity_id);
 
   // MQTT-only matchers come last, so the cloud integration and other devices resolve exactly as before.
-  const mq = (domain: string, re: RegExp): Matcher => (e) => id(domain, re)(e) && isXsenseMqttEntity(hass, e.entity_id);
+  // These match any MQTT device, not only X-Sense; they only add to what the original matchers find.
+  const mq = (domain: string, re: RegExp): Matcher => (e) => e.platform === MQTT_PLATFORM && id(domain, re)(e);
 
   const alarmEntity = pick(
     entries,
