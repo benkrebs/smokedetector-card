@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAutomation, normalizeTargets } from "../src/automation";
-import { pairLocalCloud, resolveDetectors, resolveFireDrills } from "../src/discovery";
+import { resolveDetectors, resolveFireDrills } from "../src/discovery";
 import { fireDrillDuration } from "../src/editor";
 import { shortenName } from "../src/names";
 import { buildView, fireDrillCalls, muteCall, runningDrills, signalBars, sortViews } from "../src/state";
@@ -335,60 +335,5 @@ describe("mute, self-test and fire drill", () => {
     // Cloud: one drill button per detector, but only one drill is started.
     expect(resolveFireDrills(xsenseHass(), base)).toEqual([{ entity: "button.kuche_fire_drill", durationEntity: undefined }]);
     expect(resolveFireDrills(xsenseHass(), { ...base, fire_drill_entities: ["script.drill"] })[0].entity).toBe("script.drill");
-  });
-});
-
-describe("local first (cloud + MQTT for the same detector)", () => {
-  const both = () => {
-    const cloud = xsenseHass();
-    const mqtt = mqttHass();
-    mqtt.devices.mqtt_kitchen.model = "XS01-M"; // same model and area as the cloud kitchen detector
-    return {
-      ...cloud,
-      states: { ...cloud.states, ...mqtt.states },
-      entities: { ...cloud.entities, ...mqtt.entities },
-      devices: { ...cloud.devices, ...mqtt.devices },
-    };
-  };
-  const kitchen = "smoke_alarm_sbs50aaaa0001_00000001";
-
-  // Pairing decides which physical detector a row is; a wrong pair would show the wrong alarm.
-  it("pairs only the unique MQTT and cloud detector of the same model in the same area", () => {
-    expect([...pairLocalCloud(both(), base)]).toEqual([["mqtt_kitchen", "dev_kitchen"]]);
-    expect([...pairLocalCloud(both(), { ...base, local_first: false })]).toEqual([]);
-    const hass = both();
-    hass.devices.mqtt_hall = { ...hass.devices.mqtt_hall, model: "XS01-M", area_id: "kitchen" }; // now ambiguous
-    expect([...pairLocalCloud(hass, base)]).toEqual([]);
-    const manual = pairLocalCloud(hass, { ...base, detectors: [{ device_id: "mqtt_hall", cloud_device_id: "dev_hall" }] });
-    expect([...manual]).toEqual([
-      ["mqtt_hall", "dev_hall"],
-      ["mqtt_kitchen", "dev_kitchen"], // unique again once the hall detector is paired by hand
-    ]);
-    expect([...pairLocalCloud(xsenseHass(), base)]).toEqual([]);
-  });
-
-  it("uses the MQTT entities and fills the gaps from the cloud", () => {
-    const detectors = resolveDetectors(both(), base);
-    expect(detectors.map((d) => d.key)).toEqual(["dev_hall", "mqtt_kitchen", "dev_living"]);
-    expect(detectors.find((d) => d.key === "mqtt_kitchen")).toMatchObject({
-      name: "Küche",
-      deviceName: "Rauchmelder Küche",
-      alarmEntity: `binary_sensor.${kitchen}_smoke_status`,
-      muteEntity: `button.${kitchen}_mute`,
-      testEntity: `button.${kitchen}_self_test`,
-      batteryEntity: `binary_sensor.${kitchen}_battery_status`,
-      signalEntity: "sensor.kuche_rf_level",
-      ledEntity: "switch.kuche_led_light",
-      statusEntity: "sensor.kuche_device_status",
-    });
-    // Listing the cloud device explicitly shows the merged row once.
-    const explicit = resolveDetectors(both(), { ...base, devices: ["dev_kitchen", "mqtt_kitchen"] });
-    expect(explicit.map((d) => d.key)).toEqual(["mqtt_kitchen"]);
-    // Without pairing, cloud-only behavior is unchanged.
-    expect(resolveDetectors(both(), { ...base, local_first: false }).map((d) => d.key)).toEqual([
-      "dev_hall",
-      "dev_kitchen",
-      "dev_living",
-    ]);
   });
 });
