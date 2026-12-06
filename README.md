@@ -92,9 +92,10 @@ notifications:
 | `show_mute`          | `true`         | Show the mute button in each row.                                                   |
 | `mute_only_when_alarming` | –         | `true`: enable the mute buttons (per row and "Mute all") only while an alarm is active. `false`: always enabled. Not set: only X-Sense MQTT mute buttons are limited to alarms, everything else behaves as before. |
 | `show_self_test`     | `false`        | Show a self-test button in each row (tap twice to start). Disabled during an alarm. |
+| `show_self_test_all` | `false`        | Show a "Test all detectors" button in the header that starts the self-test of every detector that has one (tap twice). Disabled during an alarm. |
 | `show_fire_drill`    | `false`        | Show a fire drill button in the header (tap twice to start). Disabled during an alarm. |
 | `fire_drill_entities`| discovered     | Fire drill entities (`button`, `siren` or `script`). Default: the base station's MQTT siren `siren.*_fire_drill`, otherwise the X-Sense cloud `button.*_fire_drill`. |
-| `fire_drill_duration`| –              | Option written to the base station's `select.*_fire_drill_duration` before the drill starts. |
+| `fire_drill_duration`| –              | Option written to the base station's `select.*_fire_drill_duration` before the drill starts, e.g. `"60 sec"`. The visual editor offers the base station's options as a dropdown. |
 |                      |                | **Untested:** while an MQTT drill siren is on, the drill button turns into a **Stop** button (`siren.turn_off`, no confirmation). Not verified on real hardware yet. |
 | `shorten_names`      | `true`         | Remove words like "Rauchmelder", "Feuermelder", "CO-Melder", "smoke detector", "X-Sense" from discovered names ("Rauchmelder Küche" → "Küche"). Names you set yourself are never changed; if two detectors would end up with the same name, the full name is kept. |
 | `name_strip_words`   | –              | Additional words to remove, e.g. `[XS01-M, Etage]`.                                 |

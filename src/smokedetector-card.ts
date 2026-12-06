@@ -1,4 +1,13 @@
-import { mdiCheck, mdiCheckCircleOutline, mdiFireAlert, mdiLedOn, mdiStop, mdiSync, mdiVolumeOff } from "@mdi/js";
+import {
+  mdiCheck,
+  mdiClipboardCheckMultipleOutline,
+  mdiClipboardCheckOutline,
+  mdiFireAlert,
+  mdiLedOn,
+  mdiStop,
+  mdiSync,
+  mdiVolumeOff,
+} from "@mdi/js";
 import { html, LitElement, nothing, type PropertyValues, svg, type TemplateResult } from "lit";
 import {
   type AutomationStatus,
@@ -32,6 +41,7 @@ type Feedback = "busy" | "done" | "confirm";
 /** How long a "tap again to confirm" state stays armed. */
 const CONFIRM_TIMEOUT_MS = 4000;
 const FIRE_DRILL_KEY = "__fire_drill__";
+const TEST_ALL_KEY = "__test_all__";
 
 export class SmokedetectorCard extends LitElement {
   static override styles = cardStyles;
@@ -59,7 +69,9 @@ export class SmokedetectorCard extends LitElement {
   private _automationKey?: string;
 
   static getConfigForm() {
-    return configForm();
+    // getConfigForm gets no `hass`; read it from the app root to offer the base station's drill durations.
+    const root = document.querySelector("home-assistant") as (Element & { hass?: HomeAssistant }) | null;
+    return configForm(root?.hass);
   }
 
   static getStubConfig(): Partial<CardConfig> {
@@ -275,6 +287,27 @@ export class SmokedetectorCard extends LitElement {
     });
   }
 
+  private _selfTestAll(views: DetectorView[]): void {
+    const hass = this.hass;
+    const targets = views.filter((v) => v.canTest && v.detector.testEntity);
+    if (!hass || !targets.length) return;
+    this._confirmed(TEST_ALL_KEY, this._t("self_test_all_confirm", { count: targets.length }), async () => {
+      const results = await Promise.allSettled(
+        targets.map((v) => {
+          const { action, target } = pressCall(v.detector.testEntity as string);
+          const [domain, service] = action.split(".", 2);
+          return hass.callService(domain, service, {}, target, false);
+        }),
+      );
+      const failed = targets.filter((_, i) => results[i].status === "rejected");
+      if (failed.length) {
+        this._toast(this._t("self_test_failed", { names: failed.map((v) => v.detector.name).join(", ") }));
+        throw new Error("self-test failed");
+      }
+      this._toast(this._t("self_test_all_started", { count: targets.length }));
+    });
+  }
+
   private _fireDrill(): void {
     const hass = this.hass;
     const duration = this._config?.fire_drill_duration;
@@ -411,7 +444,7 @@ export class SmokedetectorCard extends LitElement {
               ?disabled=${!v.canTest || isAlarming(v.state) || this._feedback[`test:${d.key}`] === "busy"}
               @click=${() => this._selfTest(d)}
             >
-              ${this._feedbackIcon(`test:${d.key}`, mdiCheckCircleOutline)}
+              ${this._feedbackIcon(`test:${d.key}`, mdiClipboardCheckOutline)}
             </button>`
           : nothing}
         ${config.show_mute !== false
@@ -467,6 +500,8 @@ export class SmokedetectorCard extends LitElement {
     const showHeader = config.show_header !== false;
     const allBusy = this._feedback.__all__ === "busy";
     const drillFeedback = this._feedback[FIRE_DRILL_KEY];
+    const testAllFeedback = this._feedback[TEST_ALL_KEY];
+    const showTestAll = config.show_self_test_all === true && this._detectors.some((d) => d.testEntity);
     const showFireDrill = config.show_fire_drill === true && this._fireDrills.length > 0;
     const drillsRunning = showFireDrill ? runningDrills(hass, this._fireDrills) : [];
     const drillAvailable = this._fireDrills.some((f) => {
@@ -477,12 +512,12 @@ export class SmokedetectorCard extends LitElement {
     return html`
       <ha-card class=${showHeader ? "" : "header-hidden"} style="--alarm-color: ${alarmColor}">
         ${showHeader
-          ? html`<div class="header ${showFireDrill ? "has-drill" : ""}">
+          ? html`<div class="header ${showFireDrill || showTestAll ? "has-drill" : ""}">
               <div class="heading">
                 <div class="title">${config.title ?? this._t("title")}</div>
                 ${views.length ? html`<div class="summary" style="--summary-color: ${summary.color}">${summary.text}</div>` : nothing}
               </div>
-              ${config.show_mute_all !== false || showFireDrill
+              ${config.show_mute_all !== false || showFireDrill || showTestAll
                 ? html`<div class="actions">
               ${config.show_mute_all !== false
                 ? html`<button
@@ -492,6 +527,18 @@ export class SmokedetectorCard extends LitElement {
                   >
                     ${this._feedbackIcon("__all__", mdiVolumeOff)}
                     <span>${this._t("mute_all")}</span>
+                  </button>`
+                : nothing}
+              ${showTestAll
+                ? html`<button
+                    class="fire-drill ${testAllFeedback ?? ""}"
+                    title=${this._t("self_test_all")}
+                    aria-label=${this._t("self_test_all")}
+                    ?disabled=${testAllFeedback === "busy" || !views.some((v) => v.canTest) || alarmCount > 0}
+                    @click=${() => this._selfTestAll(views)}
+                  >
+                    ${this._feedbackIcon(TEST_ALL_KEY, mdiClipboardCheckMultipleOutline)}
+                    ${testAllFeedback === "confirm" ? html`<span>${this._t("tap_to_confirm")}</span>` : nothing}
                   </button>`
                 : nothing}
               ${showFireDrill && drillsRunning.length

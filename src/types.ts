@@ -134,6 +134,8 @@ export interface CardConfig {
   mute_only_when_alarming?: boolean;
   /** Show a self-test button per detector. Default false. */
   show_self_test?: boolean;
+  /** Show a button in the header that starts the self-test of every detector. Default false. */
+  show_self_test_all?: boolean;
   /** Show a fire drill button for the base station(s) in the header. Default false. */
   show_fire_drill?: boolean;
   /** Fire drill entities (`button` / `siren` / `script`). Default: discovered X-Sense base stations. */

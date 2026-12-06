@@ -1,4 +1,4 @@
-import type { BatteryLevel, CardConfig, DetectorState } from "./types";
+import type { BatteryLevel, CardConfig, DetectorState, HomeAssistant } from "./types";
 
 type Schema = Record<string, unknown>;
 
@@ -19,6 +19,7 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     mute_only_helper: "Nicht gesetzt: gilt nur für X-Sense-Melder über MQTT, Cloud-Melder verhalten sich wie bisher.",
     show_self_test: "Selbsttest-Taste pro Melder",
     show_fire_drill: "Taste „Alarmübung“ (Basisstation)",
+    show_self_test_all: "Taste „Alle Melder testen“",
     fire_drill_entities: "Alarmübung-Entitäten (leer = automatisch)",
     fire_drill_duration: "Dauer der Alarmübung (Option der Basisstation)",
     tests_section: "Selbsttest und Alarmübung",
@@ -79,6 +80,7 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     mute_only_helper: "Not set: only applies to X-Sense detectors via MQTT; cloud detectors keep the original behavior.",
     show_self_test: "Self-test button per detector",
     show_fire_drill: "“Fire drill” button (base station)",
+    show_self_test_all: "“Test all detectors” button",
     fire_drill_entities: "Fire drill entities (empty = discover)",
     fire_drill_duration: "Fire drill duration (base station option)",
     tests_section: "Self-test and fire drill",
@@ -132,8 +134,23 @@ function labels(): Record<string, string> {
 const STATES: DetectorState[] = ["ok", "alarm", "co_alarm", "muted", "fault", "offline", "unknown"];
 const BATTERY: BatteryLevel[] = ["high", "medium", "low", "critical", "unknown"];
 
+/**
+ * Options of the base station's fire drill duration `select` (X-Sense MQTT), e.g. `["30 sec", "60 sec"]`.
+ * Empty when no such entity exists, then the editor falls back to a text field.
+ */
+export function fireDrillDurationOptions(hass?: HomeAssistant): string[] {
+  if (!hass) return [];
+  for (const e of Object.values(hass.entities ?? {})) {
+    if (!e.entity_id.startsWith("select.") || !/fire_?drill_?duration$/.test(e.entity_id)) continue;
+    const options = hass.states[e.entity_id]?.attributes.options;
+    if (Array.isArray(options) && options.length) return options.map(String);
+  }
+  return [];
+}
+
 /** Schema for Home Assistant's built-in form editor (`getConfigForm`). */
-export function configForm() {
+export function configForm(hass?: HomeAssistant) {
+  const durations = fireDrillDurationOptions(hass);
   const l = labels();
   const colorGrid = (keys: string[], labelPrefix = ""): Schema => ({
     type: "grid",
@@ -228,6 +245,7 @@ export function configForm() {
           name: "",
           schema: [
             { name: "show_self_test", selector: { boolean: {} } },
+            { name: "show_self_test_all", selector: { boolean: {} } },
             { name: "show_fire_drill", selector: { boolean: {} } },
           ],
         },
@@ -235,7 +253,12 @@ export function configForm() {
           name: "fire_drill_entities",
           selector: { entity: { multiple: true, domain: ["button", "siren", "script"] } },
         },
-        { name: "fire_drill_duration", selector: { text: {} } },
+        {
+          name: "fire_drill_duration",
+          selector: durations.length
+            ? { select: { mode: "dropdown", options: durations.map((value) => ({ value, label: value })) } }
+            : { text: {} },
+        },
       ],
     },
     { type: "expandable", name: "colors", title: l.colors, schema: [colorGrid(STATES)] },

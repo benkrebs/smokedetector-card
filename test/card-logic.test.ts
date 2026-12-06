@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAutomation, normalizeTargets } from "../src/automation";
 import { resolveDetectors, resolveFireDrills } from "../src/discovery";
+import { fireDrillDurationOptions } from "../src/editor";
 import { shortenName } from "../src/names";
 import { buildView, fireDrillCalls, muteCall, runningDrills, signalBars, sortViews } from "../src/state";
 import { resolveColor } from "../src/theme";
@@ -306,6 +307,11 @@ describe("mute, self-test and fire drill", () => {
       { action: "siren.turn_on", target: { entity_id: siren } },
     ]);
     expect(fireDrillCalls(drills[0])).toEqual([{ action: "siren.turn_on", target: { entity_id: siren } }]);
+    // The editor offers exactly the base station's durations; without that select it stays a text field.
+    expect(fireDrillDurationOptions(hass)).toEqual([]);
+    hass.states[duration] = { ...hass.states[duration], attributes: { options: ["30 sec", "60 sec", "5 min"] } };
+    expect(fireDrillDurationOptions(hass)).toEqual(["30 sec", "60 sec", "5 min"]);
+    expect(fireDrillDurationOptions(xsenseHass())).toEqual([]);
     // Only a sounding MQTT siren offers the stop action; cloud buttons can't be stopped.
     expect(runningDrills(hass, drills)).toEqual([]);
     hass.states[siren] = { ...hass.states[siren], state: "on" };
