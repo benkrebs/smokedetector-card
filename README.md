@@ -90,7 +90,7 @@ notifications:
 | `show_signal`        | `true`         | Show the signal strength (4 bars = very good, 1 bar = very weak).                   |
 | `show_led`           | `true`         | Show the LED on / off switch (amber icon = on, grey = off).                         |
 | `show_mute`          | `true`         | Show the mute button in each row.                                                   |
-| `mute_only_when_alarming` | `true`    | Enable the mute buttons (per row and "Mute all") only while an alarm is active. Set to `false` to keep them always enabled. |
+| `mute_only_when_alarming` | –         | `true`: enable the mute buttons (per row and "Mute all") only while an alarm is active. `false`: always enabled. Not set: only X-Sense MQTT mute buttons are limited to alarms, everything else behaves as before. |
 | `show_self_test`     | `false`        | Show a self-test button in each row (tap twice to start). Disabled during an alarm. |
 | `show_fire_drill`    | `false`        | Show a fire drill button in the header (tap twice to start). Disabled during an alarm. |
 | `fire_drill_entities`| discovered     | Fire drill entities (`button`, `siren` or `script`). Default: the base station's MQTT siren `siren.*_fire_drill`, otherwise the X-Sense cloud `button.*_fire_drill`. |

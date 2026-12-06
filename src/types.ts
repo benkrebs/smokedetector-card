@@ -130,7 +130,7 @@ export interface CardConfig {
   show_led?: boolean;
   show_state_icon?: boolean;
   show_mute?: boolean;
-  /** Only enable mute buttons while an alarm is active. Default true. */
+  /** Only enable mute buttons while an alarm is active. Unset: only for X-Sense MQTT mute buttons. */
   mute_only_when_alarming?: boolean;
   /** Show a self-test button per detector. Default false. */
   show_self_test?: boolean;

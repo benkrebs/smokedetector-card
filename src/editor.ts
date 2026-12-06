@@ -16,6 +16,7 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_state_icon: "Zustands-Icon",
     show_mute: "Stummschalt-Taste pro Melder",
     mute_only_when_alarming: "Stummschalten nur während eines Alarms",
+    mute_only_helper: "Nicht gesetzt: gilt nur für X-Sense-Melder über MQTT, Cloud-Melder verhalten sich wie bisher.",
     show_self_test: "Selbsttest-Taste pro Melder",
     show_fire_drill: "Taste „Alarmübung“ (Basisstation)",
     fire_drill_entities: "Alarmübung-Entitäten (leer = automatisch)",
@@ -75,6 +76,7 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_state_icon: "State icon",
     show_mute: "Mute button per detector",
     mute_only_when_alarming: "Only allow muting during an alarm",
+    mute_only_helper: "Not set: only applies to X-Sense detectors via MQTT; cloud detectors keep the original behavior.",
     show_self_test: "Self-test button per detector",
     show_fire_drill: "“Fire drill” button (base station)",
     fire_drill_entities: "Fire drill entities (empty = discover)",
@@ -166,7 +168,7 @@ export function configForm() {
             { name: "show_mute_all", selector: { boolean: {} }, default: true },
           ],
         },
-        { name: "mute_only_when_alarming", selector: { boolean: {} }, default: true },
+        { name: "mute_only_when_alarming", selector: { boolean: {} } },
         { name: "shorten_names", selector: { boolean: {} }, default: true },
         { name: "name_strip_words", selector: { text: { multiple: true } } },
         {
@@ -269,7 +271,9 @@ export function configForm() {
         ? l.notifications_helper
         : field.name === "name_strip_words"
           ? l.name_strip_helper
-          : field.name === "show_self_test"
+          : field.name === "mute_only_when_alarming"
+            ? l.mute_only_helper
+            : field.name === "show_self_test"
             ? l.tests_helper
             : undefined,
     assertConfig: (config: CardConfig) => {

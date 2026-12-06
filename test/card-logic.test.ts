@@ -266,12 +266,22 @@ describe("mute, self-test and fire drill", () => {
     return buildView(hass, d, config);
   };
 
-  // The mute button used to be enabled whenever the mute entity existed, alarm or not.
-  it("only enables mute during an alarm unless disabled", () => {
-    expect(view({})).toMatchObject({ canMute: true, muteEnabled: false });
-    expect(view({ "binary_sensor.kuche_alarm_status": "on" }).muteEnabled).toBe(true);
-    expect(view({}, { ...base, mute_only_when_alarming: false }).muteEnabled).toBe(true);
-    expect(view({ "button.kuche_mute": "unavailable", "binary_sensor.kuche_alarm_status": "on" }).muteEnabled).toBe(false);
+  // Cloud detectors keep the original behavior (mute always enabled); X-Sense MQTT mute buttons, which never
+  // become unavailable, are limited to alarms unless the option says otherwise.
+  it("limits mute to alarms for MQTT detectors, and for all detectors when configured", () => {
+    expect(view({})).toMatchObject({ canMute: true, muteEnabled: true });
+    expect(view({}, { ...base, mute_only_when_alarming: true }).muteEnabled).toBe(false);
+    expect(view({ "binary_sensor.kuche_alarm_status": "on" }, { ...base, mute_only_when_alarming: true }).muteEnabled).toBe(true);
+    expect(view({ "button.kuche_mute": "unavailable" }).muteEnabled).toBe(false);
+
+    const mqtt = (overrides: Record<string, string>, config: CardConfig = base) => {
+      const hass = mqttHass(overrides);
+      return buildView(hass, resolveDetectors(hass, config).find((x) => x.key === "mqtt_kitchen")!, config);
+    };
+    const alarm = "binary_sensor.smoke_alarm_sbs50aaaa0001_00000001_smoke_status";
+    expect(mqtt({})).toMatchObject({ canMute: true, muteEnabled: false });
+    expect(mqtt({ [alarm]: "on" }).muteEnabled).toBe(true);
+    expect(mqtt({}, { ...base, mute_only_when_alarming: false }).muteEnabled).toBe(true);
   });
 
   it("finds the self-test button", () => {

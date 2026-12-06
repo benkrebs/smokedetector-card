@@ -51,17 +51,19 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
     is(domain)(e) && classes.includes(deviceClass(hass, e.entity_id) ?? "");
   const id = (domain: string, re: RegExp): Matcher => (e) => is(domain)(e) && re.test(e.entity_id);
 
+  // MQTT-only matchers come last, so the cloud integration and other devices resolve exactly as before.
+  const mq = (domain: string, re: RegExp): Matcher => (e) => e.platform === MQTT_PLATFORM && id(domain, re)(e);
+
   const alarmEntity = pick(
-      entries,
-      tk("binary_sensor", "alarm_status"),
-      id("binary_sensor", /_smoke_?(alarm|status)$/),
-      id("binary_sensor", MQTT_ALARM_ID),
-      dc("binary_sensor", "smoke"),
-      dc("binary_sensor", "carbon_monoxide"),
-      dc("binary_sensor", ...ALARM_DEVICE_CLASSES),
-      tk("binary_sensor", "alarm_active"),
+    entries,
+    tk("binary_sensor", "alarm_status"),
+    dc("binary_sensor", "smoke"),
+    dc("binary_sensor", "carbon_monoxide"),
+    dc("binary_sensor", ...ALARM_DEVICE_CLASSES),
+    tk("binary_sensor", "alarm_active"),
+    mq("binary_sensor", MQTT_ALARM_ID),
   );
-  const coAlarmEntity = pick(entries, id("binary_sensor", MQTT_CO_ALARM_ID));
+  const coAlarmEntity = pick(entries, mq("binary_sensor", MQTT_CO_ALARM_ID));
   return {
     alarmEntity,
     coAlarmEntity: coAlarmEntity !== alarmEntity ? coAlarmEntity : undefined,
@@ -71,26 +73,21 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
       tk("binary_sensor", "mute_status", "mute"),
       id("binary_sensor", /(silenced|stummgeschaltet|mute_status|_muted?$)/),
     ),
-    batteryEntity: pick(
-      entries,
-      dc("sensor", "battery"),
-      dc("binary_sensor", "battery"),
-      id("binary_sensor", /_battery$/),
-    ),
+    batteryEntity: pick(entries, dc("sensor", "battery"), dc("binary_sensor", "battery"), mq("binary_sensor", /_battery(_status)?$/)),
     statusEntity: pick(entries, tk("sensor", "device_status")),
     coEntity: pick(
       entries,
       tk("sensor", "co_reading"),
       (e) => dc("sensor", "carbon_monoxide")(e) && !/peak/i.test(`${e.translation_key ?? ""}${e.entity_id}`),
-      id("sensor", /_co_?ppm$/),
+      mq("sensor", /_co_?ppm$/),
     ),
     connectivityEntity: pick(
       entries,
       tk("binary_sensor", "connected"),
       dc("binary_sensor", "connectivity"),
-      id("binary_sensor", /_online$/),
+      mq("binary_sensor", /_online(_status)?$/),
     ),
-    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end"), id("binary_sensor", /_(life_?end|end_of_life)$/)),
+    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end"), mq("binary_sensor", /_(life_?end|end_of_life)$/)),
     signalEntity: pick(
       entries,
       tk("sensor", "rf_level"),
@@ -99,8 +96,8 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
       dc("sensor", "signal_strength"),
     ),
     ledEntity: pick(entries, tk("switch", "led_light"), id("switch", /_led(_light)?$/)),
-    faultEntities: entries.filter(id("binary_sensor", MQTT_FAULT_ID)).map((e) => e.entity_id),
-    testEntity: pick(entries, tk("button", "test"), id("button", /_self_?test$/), id("button", /_device_test$/)),
+    faultEntities: entries.filter(mq("binary_sensor", MQTT_FAULT_ID)).map((e) => e.entity_id),
+    testEntity: pick(entries, tk("button", "test"), mq("button", /_self_?test$/)),
   };
 }
 
@@ -134,11 +131,6 @@ export function autoDiscover(hass: HomeAssistant): DetectorConfig[] {
         ALARM_DEVICE_CLASSES.includes(deviceClass(hass, s.entity_id) ?? ""),
     );
     if (isDetector) xsenseDevices.add(e.device_id);
-  }
-  // X-Sense base station (SBS50) via local MQTT: one `*_smoke_status` / `*_co_status` / `*_heat_status` per detector.
-  for (const e of entries) {
-    if (e.platform !== MQTT_PLATFORM || !e.device_id) continue;
-    if (domainOf(e.entity_id) === "binary_sensor" && MQTT_ALARM_ID.test(e.entity_id)) xsenseDevices.add(e.device_id);
   }
   if (xsenseDevices.size) return [...xsenseDevices].map((device_id) => ({ device_id }));
 

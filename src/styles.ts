@@ -41,8 +41,12 @@ export const cardStyles = css`
     gap: 12px;
     padding: 16px 16px 12px;
   }
-  .header {
+  /* With the extra fire drill button the actions move below the title on narrow cards. */
+  .header.has-drill {
     flex-wrap: wrap;
+  }
+  .header.has-drill .heading {
+    flex-basis: 140px;
   }
   .actions {
     display: flex;
@@ -51,7 +55,7 @@ export const cardStyles = css`
     margin-inline-start: auto;
   }
   .heading {
-    flex: 1 1 140px;
+    flex: 1;
     min-width: 0;
   }
   .title {

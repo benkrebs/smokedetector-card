@@ -106,8 +106,15 @@ export function canMute(hass: HomeAssistant, d: ResolvedDetector): boolean {
   return isUsable(hass, d.muteEntity);
 }
 
-/** Whether mute buttons are only enabled during an alarm (default) or always. */
-export const muteOnlyWhenAlarming = (config: CardConfig): boolean => config.mute_only_when_alarming !== false;
+/**
+ * Whether the mute button of this detector is only enabled during an alarm. `true` / `false` apply to every
+ * detector. Unset, it applies only to X-Sense MQTT mute buttons, which stay available all the time; the
+ * cloud integration and other devices keep the original behavior.
+ */
+export function muteOnlyWhenAlarming(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): boolean {
+  if (config.mute_only_when_alarming !== undefined) return config.mute_only_when_alarming;
+  return !d.muteAction?.action && !!d.muteEntity && hass.entities?.[d.muteEntity]?.platform === "mqtt";
+}
 
 export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: CardConfig): DetectorView {
   const battery = batteryInfo(hass, d, config);
@@ -123,7 +130,7 @@ export function buildView(hass: HomeAssistant, d: ResolvedDetector, config: Card
     signalBars: state === "offline" && bars !== undefined ? 0 : bars,
     led: ledState(hass, d),
     canMute: muteable,
-    muteEnabled: muteable && (!muteOnlyWhenAlarming(config) || isAlarming(state)),
+    muteEnabled: muteable && (!muteOnlyWhenAlarming(hass, d, config) || isAlarming(state)),
     canTest: isUsable(hass, d.testEntity),
   };
 }

@@ -10,7 +10,7 @@ import {
 import { resolveDetectors, resolveFireDrills } from "./discovery";
 import { configForm } from "./editor";
 import { localize, type TranslationKey } from "./localize";
-import { buildView, fireDrillCalls, isAlarming, muteCall, muteOnlyWhenAlarming, pressCall, sortViews } from "./state";
+import { buildView, fireDrillCalls, isAlarming, muteCall, pressCall, sortViews } from "./state";
 import { cardStyles } from "./styles";
 import {
   BATTERY_ICONS,
@@ -209,7 +209,7 @@ export class SmokedetectorCard extends LitElement {
   private async _muteAll(views: DetectorView[]): Promise<void> {
     const muteable = views.filter((v) => v.canMute);
     const alarming = muteable.filter((v) => isAlarming(v.state) || v.state === "muted");
-    if (this._config && muteOnlyWhenAlarming(this._config) && !views.some((v) => isAlarming(v.state))) return;
+    if (!views.some((v) => v.muteEnabled)) return;
     const targets = this._config?.mute_all_mode === "alarming" && alarming.length ? alarming : muteable;
     if (!targets.length) return;
 
@@ -460,12 +460,13 @@ export class SmokedetectorCard extends LitElement {
     return html`
       <ha-card class=${showHeader ? "" : "header-hidden"} style="--alarm-color: ${alarmColor}">
         ${showHeader
-          ? html`<div class="header">
+          ? html`<div class="header ${showFireDrill ? "has-drill" : ""}">
               <div class="heading">
                 <div class="title">${config.title ?? this._t("title")}</div>
                 ${views.length ? html`<div class="summary" style="--summary-color: ${summary.color}">${summary.text}</div>` : nothing}
               </div>
-              <div class="actions">
+              ${config.show_mute_all !== false || showFireDrill
+                ? html`<div class="actions">
               ${config.show_mute_all !== false
                 ? html`<button
                     class="mute-all ${alarmCount ? "active" : ""} ${allBusy ? "busy" : ""}"
@@ -488,7 +489,8 @@ export class SmokedetectorCard extends LitElement {
                     ${drillFeedback === "confirm" ? html`<span>${this._t("tap_to_confirm")}</span>` : nothing}
                   </button>`
                 : nothing}
-              </div>
+              </div>`
+                : nothing}
             </div>`
           : nothing}
         ${this._renderAutomation()}
