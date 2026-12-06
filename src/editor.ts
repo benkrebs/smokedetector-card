@@ -21,7 +21,10 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_fire_drill: "Taste „Alarmübung“ (Basisstation)",
     show_self_test_all: "Taste „Alle Melder testen“",
     fire_drill_entities: "Alarmübung-Entitäten (leer = automatisch)",
-    fire_drill_duration: "Dauer der Alarmübung (Option der Basisstation)",
+    fire_drill_duration: "Dauer der Alarmübung (optional)",
+    fire_drill_duration_helper:
+      "Leer lassen: Es gilt die an der Basisstation eingestellte Dauer (aktuell: {current}). Mit einer Auswahl wird diese Dauer vor jeder Übung an der Basisstation eingestellt und bleibt dort gespeichert. Gilt nur für X-Sense über MQTT; über die Cloud dauert die Übung immer 30 Sekunden.",
+    unknown_value: "unbekannt",
     tests_section: "Selbsttest und Alarmübung",
     tests_helper:
       "Beide Tasten müssen zweimal angetippt werden. Die Alarmübung lässt alle verbundenen Melder laut auslösen.",
@@ -82,7 +85,10 @@ const LABELS: Record<"de" | "en", Record<string, string>> = {
     show_fire_drill: "“Fire drill” button (base station)",
     show_self_test_all: "“Test all detectors” button",
     fire_drill_entities: "Fire drill entities (empty = discover)",
-    fire_drill_duration: "Fire drill duration (base station option)",
+    fire_drill_duration: "Fire drill duration (optional)",
+    fire_drill_duration_helper:
+      "Leave empty to use the duration set on the base station (currently: {current}). If you pick one, it is set on the base station before every drill and stays saved there. Only for X-Sense via MQTT; via the cloud a drill always lasts 30 seconds.",
+    unknown_value: "unknown",
     tests_section: "Self-test and fire drill",
     tests_helper: "Both buttons need two taps. The fire drill makes every linked detector sound loudly.",
     icons_section: "Visible icons",
@@ -135,22 +141,26 @@ const STATES: DetectorState[] = ["ok", "alarm", "co_alarm", "muted", "fault", "o
 const BATTERY: BatteryLevel[] = ["high", "medium", "low", "critical", "unknown"];
 
 /**
- * Options of the base station's fire drill duration `select` (X-Sense MQTT), e.g. `["30 sec", "60 sec"]`.
- * Empty when no such entity exists, then the editor falls back to a text field.
+ * The base station's fire drill duration `select` (X-Sense MQTT): its options, e.g. `["30 sec", "60 sec"]`,
+ * and the current setting. No options when no such entity exists, then the editor falls back to a text field.
  */
-export function fireDrillDurationOptions(hass?: HomeAssistant): string[] {
-  if (!hass) return [];
+export function fireDrillDuration(hass?: HomeAssistant): { options: string[]; current?: string } {
+  if (!hass) return { options: [] };
   for (const e of Object.values(hass.entities ?? {})) {
     if (!e.entity_id.startsWith("select.") || !/fire_?drill_?duration$/.test(e.entity_id)) continue;
-    const options = hass.states[e.entity_id]?.attributes.options;
-    if (Array.isArray(options) && options.length) return options.map(String);
+    const state = hass.states[e.entity_id];
+    const options = state?.attributes.options;
+    if (!Array.isArray(options) || !options.length) continue;
+    const current = state && !["unknown", "unavailable", ""].includes(state.state) ? state.state : undefined;
+    return { options: options.map(String), current };
   }
-  return [];
+  return { options: [] };
 }
 
 /** Schema for Home Assistant's built-in form editor (`getConfigForm`). */
 export function configForm(hass?: HomeAssistant) {
-  const durations = fireDrillDurationOptions(hass);
+  const duration = fireDrillDuration(hass);
+  const durations = duration.options;
   const l = labels();
   const colorGrid = (keys: string[], labelPrefix = ""): Schema => ({
     type: "grid",
@@ -296,6 +306,8 @@ export function configForm(hass?: HomeAssistant) {
           ? l.name_strip_helper
           : field.name === "mute_only_when_alarming"
             ? l.mute_only_helper
+            : field.name === "fire_drill_duration"
+              ? l.fire_drill_duration_helper.replace("{current}", duration.current ?? l.unknown_value)
             : field.name === "show_self_test"
             ? l.tests_helper
             : undefined,
