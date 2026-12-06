@@ -195,25 +195,26 @@ that are not alarming are ignored during an alarm.
 
 ## X-Sense via local MQTT (SBS50)
 
-With base station firmware 1.8.x the SBS50 can publish its detectors to your own MQTT broker using
+With base station firmware 1.8.7 the SBS50 can publish its detectors to your own MQTT broker using
 Home Assistant MQTT discovery, without the X-Sense cloud. The card discovers these detectors automatically
-(every MQTT `binary_sensor.*_smokealarm`, `*_coalarm` or `*_heatalarm`) and uses:
+(every MQTT `binary_sensor.*_smoke_status`, `*_co_status` or `*_heat_status`) and uses:
 
-| Entity                               | Used for                    |
-| ------------------------------------ | --------------------------- |
-| `binary_sensor.*_smokealarm` / `*_heatalarm` | Alarm state         |
-| `binary_sensor.*_coalarm`            | CO alarm (combo detectors)  |
-| `binary_sensor.*_xsense_muted`       | Alarm silenced              |
-| `binary_sensor.*_battery`            | Battery low                 |
-| `binary_sensor.*_smokefault` / `*_cofault` | Fault                 |
-| `binary_sensor.*_lifeend`            | End of life                 |
-| `binary_sensor.*_online`             | Reachable                   |
-| `sensor.*_co_ppm`                    | CO ppm                      |
-| `button.*_mute` / `button.*_self_test` | Mute / self-test          |
+| Entity                                        | Used for                    |
+| --------------------------------------------- | --------------------------- |
+| `binary_sensor.*_smoke_status`                | Alarm state                 |
+| `binary_sensor.*_co_status`                   | CO alarm (combo detectors)  |
+| `binary_sensor.*_mute_status`                 | Alarm silenced              |
+| `binary_sensor.*_battery_status`              | Battery low                 |
+| `binary_sensor.*_smoke_fault_status` / `*_co_fault_status` | Fault          |
+| `binary_sensor.*_end_of_life`                 | End of life                 |
+| `binary_sensor.*_online_status`               | Reachable                   |
+| `button.*_mute` / `button.*_self_test`        | Mute / self-test            |
 | `siren.*_fire_drill`, `select.*_fire_drill_duration` | Fire drill (base station) |
 
-The MQTT mute button stays available all the time, so the card itself decides when muting makes sense
-(`mute_only_when_alarming`). If your entity ids differ, set the entities per detector in YAML.
+The MQTT mute button is available all the time, so the card itself decides when muting makes sense
+(`mute_only_when_alarming`). Fire drill durations are the options of the base station's select, e.g.
+`fire_drill_duration: "60 sec"`. The CO entities of combo detectors are not verified on real hardware yet;
+if your entity ids differ, set the entities per detector in YAML.
 
 ## Development
 

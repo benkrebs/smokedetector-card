@@ -71,8 +71,8 @@ export function xsenseHass(overrides: Record<string, string> = {}): HomeAssistan
 }
 
 /**
- * Builds a fake `hass` for an X-Sense SBS50 base station that publishes its detectors through local MQTT
- * discovery (firmware 1.8.x). Entity ids follow the discovery object ids `SBS50<station>_<detector>_<key>`.
+ * Builds a fake `hass` for an X-Sense SBS50 base station (firmware 1.8.7) that publishes its detectors
+ * through local MQTT discovery. Entity ids as Home Assistant names them, from a real installation.
  */
 export function mqttHass(overrides: Record<string, string> = {}): HomeAssistant {
   const hass = xsenseHass();
@@ -89,38 +89,41 @@ export function mqttHass(overrides: Record<string, string> = {}): HomeAssistant 
     }
   };
   const detector = (node: string, extra: EntitySpec[] = []): EntitySpec[] => [
-    { id: `binary_sensor.${node}_smokealarm`, state: "off", dc: "smoke" },
-    { id: `binary_sensor.${node}_xsense_muted`, state: "off" },
-    { id: `binary_sensor.${node}_battery`, state: "off", dc: "battery" },
-    { id: `binary_sensor.${node}_smokefault`, state: "off", dc: "problem" },
-    { id: `binary_sensor.${node}_lifeend`, state: "off", dc: "problem" },
-    { id: `binary_sensor.${node}_online`, state: "on", dc: "connectivity" },
+    { id: `binary_sensor.${node}_smoke_status`, state: "off", dc: "smoke" },
+    { id: `binary_sensor.${node}_mute_status`, state: "off" },
+    { id: `binary_sensor.${node}_battery_status`, state: "off", dc: "battery" },
+    { id: `binary_sensor.${node}_smoke_fault_status`, state: "off", dc: "problem" },
+    { id: `binary_sensor.${node}_end_of_life`, state: "off", dc: "problem" },
+    { id: `binary_sensor.${node}_online_status`, state: "on", dc: "connectivity" },
+    { id: `binary_sensor.${node}_self_test_status`, state: "unknown", dc: "problem" },
     { id: `button.${node}_self_test`, state: "unknown" },
     { id: `button.${node}_mute`, state: "unknown" },
     ...extra,
   ];
-  add("mqtt_kitchen", detector("sbs50aaaa0001_11110001"));
+  add("mqtt_kitchen", detector("smoke_alarm_sbs50aaaa0001_00000001"));
+  // Combo detector: CO entity names follow the smoke ones (not verified on real hardware yet).
   add(
     "mqtt_hall",
-    detector("sbs50aaaa0001_11110002", [
-      { id: "binary_sensor.sbs50aaaa0001_11110002_coalarm", state: "off", dc: "carbon_monoxide" },
-      { id: "binary_sensor.sbs50aaaa0001_11110002_cofault", state: "off", dc: "problem" },
-      { id: "sensor.sbs50aaaa0001_11110002_co_ppm", state: "0", dc: "carbon_monoxide", unit: "ppm" },
+    detector("smoke_alarm_sbs50aaaa0001_00000002", [
+      { id: "binary_sensor.smoke_alarm_sbs50aaaa0001_00000002_co_status", state: "off", dc: "carbon_monoxide" },
+      { id: "binary_sensor.smoke_alarm_sbs50aaaa0001_00000002_co_fault_status", state: "off", dc: "problem" },
+      { id: "sensor.smoke_alarm_sbs50aaaa0001_00000002_co_ppm", state: "0", dc: "carbon_monoxide", unit: "ppm" },
     ]),
   );
   add("mqtt_base", [
-    { id: "siren.sbs50aaaa0001_xsense_fire_drill", state: "off" },
-    { id: "select.sbs50aaaa0001_fire_drill_duration", state: "10s" },
-    { id: "sensor.sbs50aaaa0001_wifi_rssi", state: "-60", dc: "signal_strength", unit: "dBm" },
+    { id: "binary_sensor.sbs50_base_station_sbs50aaaa0001_online_status", state: "on", dc: "connectivity" },
+    { id: "siren.sbs50_base_station_sbs50aaaa0001_fire_drill", state: "off" },
+    { id: "select.sbs50_base_station_sbs50aaaa0001_fire_drill_duration", state: "30 sec" },
+    { id: "sensor.sbs50_base_station_sbs50aaaa0001_wi_fi_signal_strength", state: "-29", dc: "signal_strength", unit: "dBm" },
   ]);
   return {
     ...hass,
     states,
     entities,
     devices: {
-      mqtt_kitchen: { id: "mqtt_kitchen", name: "Rauchmelder Küche", area_id: "kitchen", model: "XS01-M", manufacturer: "X-Sense" },
-      mqtt_hall: { id: "mqtt_hall", name: "Kombimelder Flur", area_id: "hall", model: "SC07-MR", manufacturer: "X-Sense" },
-      mqtt_base: { id: "mqtt_base", name: "SBS50", model: "SBS50", manufacturer: "X-Sense" },
+      mqtt_kitchen: { id: "mqtt_kitchen", name: "Smoke Alarm(SBS50AAAA0001_00000001)", area_id: "kitchen", model: "XS0B-MR", manufacturer: "X-Sense" },
+      mqtt_hall: { id: "mqtt_hall", name: "Smoke Alarm(SBS50AAAA0001_00000002)", area_id: "hall", model: "SC07-MR", manufacturer: "X-Sense" },
+      mqtt_base: { id: "mqtt_base", name: "SBS50 Base Station(SBS50AAAA0001)", model: "SBS50", manufacturer: "X-Sense" },
     },
   };
 }

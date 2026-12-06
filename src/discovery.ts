@@ -11,11 +11,13 @@ import type {
 const XSENSE_PLATFORM = "xsense";
 const MQTT_PLATFORM = "mqtt";
 /**
- * Entity id suffixes of the X-Sense SBS50 base station's local MQTT discovery (firmware 1.8.x),
- * e.g. `binary_sensor.sbs50…_smokealarm`. Separators are optional so renamed / name-based ids still match.
+ * Entity id suffixes of the X-Sense SBS50 base station's local MQTT discovery (firmware 1.8.7), e.g.
+ * `binary_sensor.smoke_alarm_sbs50…_00000001_smoke_status`. The object ids of the discovery topics
+ * (`…_smokealarm`, `…_smokefault`, `…_lifeend`) are matched as well, in case HA uses those.
  */
-const MQTT_ALARM_ID = /_(smoke|co|heat)_?alarm$/;
-const MQTT_FAULT_ID = /_(smoke|co|heat)_?fault$/;
+const MQTT_ALARM_ID = /_(smoke|co|heat)_?(alarm|status)$/;
+const MQTT_CO_ALARM_ID = /_co_?(alarm|status)$/;
+const MQTT_FAULT_ID = /_(smoke|co|heat)_?fault(_status)?$/;
 const ALARM_DEVICE_CLASSES = ["smoke", "carbon_monoxide", "heat", "gas"];
 
 const domainOf = (entityId: string): string => entityId.split(".", 1)[0];
@@ -52,14 +54,14 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
   const alarmEntity = pick(
       entries,
       tk("binary_sensor", "alarm_status"),
-      id("binary_sensor", /_smoke_?alarm$/),
+      id("binary_sensor", /_smoke_?(alarm|status)$/),
       id("binary_sensor", MQTT_ALARM_ID),
       dc("binary_sensor", "smoke"),
       dc("binary_sensor", "carbon_monoxide"),
       dc("binary_sensor", ...ALARM_DEVICE_CLASSES),
       tk("binary_sensor", "alarm_active"),
   );
-  const coAlarmEntity = pick(entries, id("binary_sensor", /_co_?alarm$/));
+  const coAlarmEntity = pick(entries, id("binary_sensor", MQTT_CO_ALARM_ID));
   return {
     alarmEntity,
     coAlarmEntity: coAlarmEntity !== alarmEntity ? coAlarmEntity : undefined,
@@ -88,7 +90,7 @@ export function discoverDeviceEntities(hass: HomeAssistant, deviceId: string): P
       dc("binary_sensor", "connectivity"),
       id("binary_sensor", /_online$/),
     ),
-    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end"), id("binary_sensor", /_life_?end$/)),
+    lifeEndEntity: pick(entries, tk("binary_sensor", "is_life_end"), id("binary_sensor", /_(life_?end|end_of_life)$/)),
     signalEntity: pick(
       entries,
       tk("sensor", "rf_level"),
@@ -133,7 +135,7 @@ export function autoDiscover(hass: HomeAssistant): DetectorConfig[] {
     );
     if (isDetector) xsenseDevices.add(e.device_id);
   }
-  // X-Sense base station (SBS50) via local MQTT: one `*_smokealarm` / `*_coalarm` / `*_heatalarm` per detector.
+  // X-Sense base station (SBS50) via local MQTT: one `*_smoke_status` / `*_co_status` / `*_heat_status` per detector.
   for (const e of entries) {
     if (e.platform !== MQTT_PLATFORM || !e.device_id) continue;
     if (domainOf(e.entity_id) === "binary_sensor" && MQTT_ALARM_ID.test(e.entity_id)) xsenseDevices.add(e.device_id);

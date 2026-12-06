@@ -211,41 +211,51 @@ describe("X-Sense via local MQTT (SBS50)", () => {
     const d = resolveDetectors(hass, config).find((x) => x.key === key)!;
     return buildView(hass, d, config);
   };
-  const hall = "sbs50aaaa0001_11110002";
+  const kitchen = "smoke_alarm_sbs50aaaa0001_00000001";
+  const hall = "smoke_alarm_sbs50aaaa0001_00000002";
 
-  // Protects the entity matching against the MQTT object ids, which carry no translation keys.
+  // Protects the entity matching against the MQTT entity ids, which carry no translation keys.
   it("discovers detectors and their entities, skipping the base station", () => {
     const detectors = resolveDetectors(mqttHass(), base);
     expect(detectors.map((d) => d.key)).toEqual(["mqtt_hall", "mqtt_kitchen"]);
-    expect(detectors[0]).toMatchObject({
-      alarmEntity: `binary_sensor.${hall}_smokealarm`,
-      coAlarmEntity: `binary_sensor.${hall}_coalarm`,
-      muteEntity: `button.${hall}_mute`,
-      muteStateEntity: `binary_sensor.${hall}_xsense_muted`,
-      batteryEntity: `binary_sensor.${hall}_battery`,
+    expect(detectors.find((d) => d.key === "mqtt_kitchen")).toMatchObject({
+      alarmEntity: `binary_sensor.${kitchen}_smoke_status`,
+      coAlarmEntity: undefined,
+      muteEntity: `button.${kitchen}_mute`,
+      muteStateEntity: `binary_sensor.${kitchen}_mute_status`,
+      batteryEntity: `binary_sensor.${kitchen}_battery_status`,
+      connectivityEntity: `binary_sensor.${kitchen}_online_status`,
+      lifeEndEntity: `binary_sensor.${kitchen}_end_of_life`,
+      faultEntities: [`binary_sensor.${kitchen}_smoke_fault_status`],
+      testEntity: `button.${kitchen}_self_test`,
+    });
+    expect(detectors.find((d) => d.key === "mqtt_hall")).toMatchObject({
+      alarmEntity: `binary_sensor.${hall}_smoke_status`,
+      coAlarmEntity: `binary_sensor.${hall}_co_status`,
       coEntity: `sensor.${hall}_co_ppm`,
-      connectivityEntity: `binary_sensor.${hall}_online`,
-      lifeEndEntity: `binary_sensor.${hall}_lifeend`,
-      faultEntities: [`binary_sensor.${hall}_smokefault`, `binary_sensor.${hall}_cofault`],
-      testEntity: `button.${hall}_self_test`,
+      faultEntities: [`binary_sensor.${hall}_smoke_fault_status`, `binary_sensor.${hall}_co_fault_status`],
     });
   });
 
   it("maps MQTT states, including the separate CO alarm and fault sensors", () => {
     expect(view({}).state).toBe("ok");
-    expect(view({ "binary_sensor.sbs50aaaa0001_11110001_smokealarm": "on" }).state).toBe("alarm");
-    expect(view({ [`binary_sensor.${hall}_coalarm`]: "on" }, "mqtt_hall").state).toBe("co_alarm");
-    expect(view({ [`binary_sensor.${hall}_cofault`]: "on" }, "mqtt_hall").state).toBe("fault");
-    expect(view({ "binary_sensor.sbs50aaaa0001_11110001_online": "off" }).state).toBe("offline");
-    expect(view({ "binary_sensor.sbs50aaaa0001_11110001_battery": "on" }).battery).toBe("low");
+    expect(view({ [`binary_sensor.${kitchen}_smoke_status`]: "on" }).state).toBe("alarm");
+    expect(view({ [`binary_sensor.${kitchen}_smoke_status`]: "on", [`binary_sensor.${kitchen}_mute_status`]: "on" }).state).toBe(
+      "muted",
+    );
+    expect(view({ [`binary_sensor.${hall}_co_status`]: "on" }, "mqtt_hall").state).toBe("co_alarm");
+    expect(view({ [`binary_sensor.${kitchen}_smoke_fault_status`]: "on" }).state).toBe("fault");
+    expect(view({ [`binary_sensor.${kitchen}_end_of_life`]: "on" }).state).toBe("fault");
+    expect(view({ [`binary_sensor.${kitchen}_online_status`]: "off" }).state).toBe("offline");
+    expect(view({ [`binary_sensor.${kitchen}_battery_status`]: "on" }).battery).toBe("low");
   });
 
   it("adds the CO alarm sensor to the notification automation", () => {
     const config: CardConfig = { ...base, notifications: { targets: ["mobile_app_iphone"] } };
     const generated = buildAutomation(resolveDetectors(mqttHass(), config), config, "de")!;
-    expect(dig(generated.config, "triggers", 0, "entity_id")).toContain(`binary_sensor.${hall}_coalarm`);
-    expect(dig(generated.config, "variables", "co_alarms")).toEqual([`binary_sensor.${hall}_coalarm`]);
-    expect(dig(generated.config, "variables", "names", `binary_sensor.${hall}_coalarm`)).toBe("Flur");
+    expect(dig(generated.config, "triggers", 0, "entity_id")).toContain(`binary_sensor.${hall}_co_status`);
+    expect(dig(generated.config, "variables", "co_alarms")).toEqual([`binary_sensor.${hall}_co_status`]);
+    expect(dig(generated.config, "variables", "names", `binary_sensor.${hall}_co_status`)).toBe("Flur");
   });
 });
 
@@ -278,17 +288,14 @@ describe("mute, self-test and fire drill", () => {
       translation_key: "fire_drill",
     };
     const drills = resolveFireDrills(hass, base);
-    expect(drills).toEqual([
-      { entity: "siren.sbs50aaaa0001_xsense_fire_drill", durationEntity: "select.sbs50aaaa0001_fire_drill_duration" },
+    const siren = "siren.sbs50_base_station_sbs50aaaa0001_fire_drill";
+    const duration = "select.sbs50_base_station_sbs50aaaa0001_fire_drill_duration";
+    expect(drills).toEqual([{ entity: siren, durationEntity: duration }]);
+    expect(fireDrillCalls(drills[0], "60 sec")).toEqual([
+      { action: "select.select_option", data: { option: "60 sec" }, target: { entity_id: duration } },
+      { action: "siren.turn_on", target: { entity_id: siren } },
     ]);
-    expect(fireDrillCalls(drills[0], "30s")).toEqual([
-      {
-        action: "select.select_option",
-        data: { option: "30s" },
-        target: { entity_id: "select.sbs50aaaa0001_fire_drill_duration" },
-      },
-      { action: "siren.turn_on", target: { entity_id: "siren.sbs50aaaa0001_xsense_fire_drill" } },
-    ]);
+    expect(fireDrillCalls(drills[0])).toEqual([{ action: "siren.turn_on", target: { entity_id: siren } }]);
     expect(resolveFireDrills(xsenseHass(), base)).toEqual([{ entity: "button.basis_fire_drill", durationEntity: undefined }]);
     expect(resolveFireDrills(xsenseHass(), { ...base, fire_drill_entities: ["script.drill"] })[0].entity).toBe("script.drill");
   });
